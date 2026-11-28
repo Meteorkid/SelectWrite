@@ -63,3 +63,11 @@
 - 用临时 bundle ID 复制已签名 App 并重新注册 LaunchServices 后，`NSWorkspace.icon(forFile:)` 能读回蓝色圆角“译”图标，说明资产目录和 `CFBundleIconName` 生效。
 - 原 bundle ID 的 `NSWorkspace` 读数一度仍是通用文稿图标，属于 LaunchServices/Finder 图标缓存；重新登录、重启 Finder 或安装后系统会刷新。用新 bundle ID 验证排除了图标资产本身的问题。
 - 图标预览保存为 `docs/screenshots/app-icon.png`；`scripts/generate-app-icon.swift` 可复现生成主 App 与 Safari 容器 App 的完整尺寸。
+
+## 0.4.4 → 0.4.5 生产 feed 回归
+
+- 正式 `0.4.4 / 9` 测试副本自动检查生产 feed，出现 570×402 的 “Software Update” 窗口和 `Install Update` 按钮；说明 0.4.5 的 `belowVersion 8` 对构建号 9 不生效，仍走正常更新。
+- 首次启动副本时 LaunchServices 校验延迟，`Install Update` 点击落在 App 启动后的约 0.2 秒内；日志显示 `applicationShouldTerminate` 返回 `NSTerminateCancel`，窗口停在 `Updating 划词翻译`。这是 3 秒启动宽限期的边界，不是 0.4.4 更新链路失败。
+- 等超过 3 秒后发送 Quit AppleEvent，日志返回 `NSTerminateNow`；Sparkle 完成替换，`CFBundleShortVersionString` 变为 `0.4.5`、`CFBundleVersion` 变为 `10`，`codesign --verify --deep --strict` 通过。手动退出路径没有自动重启。
+- 真实用户场景里，更新窗口要等下载完成后才会出现，通常已超过启动宽限期；但如果用户在首次启动后 3 秒内点击安装，仍可能遇到同一等待。后续可把“启动宽限”改为“已收到 `applicationDidFinishLaunching` 且场景初始化完成”的更明确状态，而不是纯计时。
+- 测试前备份、测试后已恢复 `com.meteor.SelectionTranslator` 偏好（`SULastCheckTime` 回到 `2026-11-28 08:07:05 +0000`）。
