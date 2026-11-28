@@ -196,6 +196,151 @@ final class OCRTextLayoutTests: XCTestCase {
         XCTAssertEqual(OCRTextLayout.text(from: lines), "这是第一行这是第二行")
     }
 
+
+    func testThreeColumnArticleReadsColumnsLeftToRight() {
+        var lines: [RecognizedLine] = [
+            RecognizedLine(
+                text: "Three columns",
+                frame: CGRect(x: 0.05, y: 0.00, width: 0.80, height: 0.04)
+            )
+        ]
+        let columnX: [CGFloat] = [0.05, 0.36, 0.67]
+        for column in 0..<3 {
+            for index in 0..<3 {
+                lines.append(RecognizedLine(
+                    text: "\(["A", "B", "C"][column])\(index + 1)",
+                    frame: CGRect(
+                        x: columnX[column],
+                        y: 0.10 + CGFloat(index) * 0.08,
+                        width: 0.26,
+                        height: 0.04
+                    )
+                ))
+            }
+        }
+
+        XCTAssertEqual(
+            OCRTextLayout.text(from: lines),
+            "Three columns\n\nA1\nA2\nA3\n\nB1\nB2\nB3\n\nC1\nC2\nC3"
+        )
+    }
+
+    func testTableRowsPreserveCellColumns() {
+        let rows: [(String, String, String)] = [
+            ("Name", "Age", "City"),
+            ("Alice", "30", "Beijing"),
+            ("Bob", "25", "Shanghai"),
+            ("Carol", "41", "Shenzhen")
+        ]
+        let widths: [[CGFloat]] = [
+            [0.14, 0.06, 0.10],
+            [0.10, 0.04, 0.12],
+            [0.07, 0.04, 0.13],
+            [0.09, 0.04, 0.14]
+        ]
+        let columns: [CGFloat] = [0.05, 0.40, 0.70]
+
+        var lines: [RecognizedLine] = []
+        for (rowIndex, row) in rows.enumerated() {
+            let y = 0.05 + CGFloat(rowIndex) * 0.09
+            for (columnIndex, text) in [row.0, row.1, row.2].enumerated() {
+                lines.append(RecognizedLine(
+                    text: text,
+                    frame: CGRect(
+                        x: columns[columnIndex],
+                        y: y,
+                        width: widths[rowIndex][columnIndex],
+                        height: 0.04
+                    )
+                ))
+            }
+        }
+
+        XCTAssertEqual(
+            OCRTextLayout.text(from: lines),
+            "Name\tAge\tCity\nAlice\t30\tBeijing\nBob\t25\tShanghai\nCarol\t41\tShenzhen"
+        )
+    }
+
+    func testTableWithProseKeepsParagraphAndTabularBlock() {
+        var lines: [RecognizedLine] = [
+            RecognizedLine(
+                text: "Quarterly report",
+                frame: CGRect(x: 0.05, y: 0.00, width: 0.80, height: 0.04)
+            )
+        ]
+        let rows: [(String, String, String)] = [
+            ("Region", "Sales", "Growth"),
+            ("North", "120", "8%"),
+            ("South", "95", "5%"),
+            ("West", "110", "7%")
+        ]
+        let widths: [[CGFloat]] = [
+            [0.14, 0.07, 0.09],
+            [0.11, 0.05, 0.04],
+            [0.10, 0.05, 0.04],
+            [0.09, 0.06, 0.04]
+        ]
+        let columns: [CGFloat] = [0.05, 0.40, 0.70]
+        for (rowIndex, row) in rows.enumerated() {
+            let y = 0.12 + CGFloat(rowIndex) * 0.09
+            for (columnIndex, text) in [row.0, row.1, row.2].enumerated() {
+                lines.append(RecognizedLine(
+                    text: text,
+                    frame: CGRect(
+                        x: columns[columnIndex],
+                        y: y,
+                        width: widths[rowIndex][columnIndex],
+                        height: 0.04
+                    )
+                ))
+            }
+        }
+
+        XCTAssertEqual(
+            OCRTextLayout.text(from: lines),
+            "Quarterly report\n\nRegion\tSales\tGrowth\nNorth\t120\t8%\nSouth\t95\t5%\nWest\t110\t7%"
+        )
+    }
+
+
+    func testTwoColumnTableWithShortCellsUsesTabs() {
+        let rows: [(String, String)] = [
+            ("Item", "Price"),
+            ("Coffee", "18"),
+            ("Tea", "12"),
+            ("Cake", "26")
+        ]
+        let widths: [[CGFloat]] = [
+            [0.12, 0.06],
+            [0.10, 0.03],
+            [0.05, 0.03],
+            [0.07, 0.04]
+        ]
+        let columns: [CGFloat] = [0.05, 0.55]
+
+        var lines: [RecognizedLine] = []
+        for (rowIndex, row) in rows.enumerated() {
+            let y = 0.05 + CGFloat(rowIndex) * 0.09
+            for (columnIndex, text) in [row.0, row.1].enumerated() {
+                lines.append(RecognizedLine(
+                    text: text,
+                    frame: CGRect(
+                        x: columns[columnIndex],
+                        y: y,
+                        width: widths[rowIndex][columnIndex],
+                        height: 0.04
+                    )
+                ))
+            }
+        }
+
+        XCTAssertEqual(
+            OCRTextLayout.text(from: lines),
+            "Item\tPrice\nCoffee\t18\nTea\t12\nCake\t26"
+        )
+    }
+
     func testEmptyInputReturnsNil() {
         XCTAssertNil(OCRTextLayout.text(from: []))
         XCTAssertNil(OCRTextLayout.text(from: [

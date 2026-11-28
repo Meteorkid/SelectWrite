@@ -6,6 +6,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SelectionTranslator</title>
         <item>
+            <title>0.4.7</title>
+            <pubDate>Sun, 29 Nov 2026 01:06:10 +0800</pubDate>
+            <sparkle:version>12</sparkle:version>
+            <sparkle:shortVersionString>0.4.7</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.7/SelectionTranslator-0.4.7.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectionTranslator/releases/tag/v0.4.7</link>
+            <sparkle:informationalUpdate>
+                <sparkle:belowVersion>8</sparkle:belowVersion>
+            </sparkle:informationalUpdate>
+            <enclosure url="https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.7/SelectionTranslator-0.4.7.zip" length="5140089" type="application/octet-stream" sparkle:edSignature="N2ZkKmY685ZQ5Or9fz48dax9dCoIRT/4Ni26Oa8ZAN/jsmTWv8XC0NaBkaNqZJM8/jw5TjYu7Wep3AQXEoM7Bg=="/>
+        </item>
+        <item>
             <title>0.4.6</title>
             <pubDate>Sun, 29 Nov 2026 00:15:04 +0800</pubDate>
             <sparkle:version>11</sparkle:version>
@@ -50,6 +64,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: D6mBbp0zLuCYyeS8+naOtOTTv0Sgks4QPsVKdDmvFyWweWJiow4ajhjYcRldPYYImKDsjYDGcO59fGsTfSXBDw==
-length: 3784
+edSignature: 1VqnEfO0RS2R6zu3mMVUhHnEqfg07SFBvxiMCuFVY28KUz9ZntJykfrhSv2cJ3QZi50q3RMILMLipD/psv+NAg==
+length: 4898
 -->

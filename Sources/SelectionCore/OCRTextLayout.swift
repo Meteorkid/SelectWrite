@@ -14,6 +14,11 @@ struct RecognizedLine: Equatable {
 /// row into multiple output lines and flatten real paragraph gaps. This layout
 /// groups same-row fragments, reads them left to right, then inserts one
 /// newline per line and a blank line for a paragraph-sized vertical gap.
+///
+/// Three layouts are attempted in order:
+/// 1. table grids, where rows with aligned cell starts are joined with tabs;
+/// 2. two-or-more article columns, read top-to-bottom per column;
+/// 3. ordinary single-column text.
 enum OCRTextLayout {
     static func text(from lines: [RecognizedLine]) -> String? {
         let lines = lines.filter {
@@ -21,7 +26,10 @@ enum OCRTextLayout {
         }
         guard !lines.isEmpty else { return nil }
 
-        if let split = twoColumnSplit(in: lines) {
+        if let table = tableAwareText(from: lines) {
+            return table
+        }
+        if let split = columnSplit(in: lines) {
             return columnAwareText(lines: lines, split: split)
         }
         return layoutText(from: lines)
@@ -59,29 +67,163 @@ enum OCRTextLayout {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    // MARK: - Tables
+
+    /// A table is a run of at least three visual rows where most rows expose
+    /// two or more cells, the cell left edges repeat across rows, and the cells
+    /// do not simply fill their columns (which is how article text looks).
+    /// Prose before/after a table is kept in its normal paragraph order.
+    private static func tableAwareText(from lines: [RecognizedLine]) -> String? {
+        let rows = rows(of: lines)
+        guard rows.count >= 3 else { return nil }
+        let pageWidth = (lines.map(\.frame.maxX).max() ?? 0)
+            - (lines.map(\.frame.minX).min() ?? 0)
+        guard pageWidth > 0.05 else { return nil }
+
+        var blocks: [String] = []
+        var prose: [RecognizedLine] = []
+        var foundTable = false
+        var index = 0
+
+        func flushProse() {
+            guard !prose.isEmpty else { return }
+            if let text = layoutText(from: prose), !text.isEmpty {
+                blocks.append(text)
+            }
+            prose.removeAll(keepingCapacity: true)
+        }
+
+        while index < rows.count {
+            if let run = tableRun(in: rows, startingAt: index, pageWidth: pageWidth) {
+                flushProse()
+                let table = tableText(rows: Array(rows[run]))
+                if !table.isEmpty {
+                    blocks.append(table)
+                    foundTable = true
+                }
+                index = run.upperBound
+            } else {
+                prose.append(contentsOf: rows[index].cells)
+                index += 1
+            }
+        }
+        flushProse()
+        guard foundTable else { return nil }
+
+        let result = blocks.joined(separator: "\n\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? nil : result
+    }
+
+    private static func tableRun(
+        in rows: [Row],
+        startingAt start: Int,
+        pageWidth: CGFloat
+    ) -> Range<Int>? {
+        var end = start
+        while end < rows.count, rows[end].cells.count >= 2 {
+            end += 1
+        }
+        guard end - start >= 3 else { return nil }
+        guard isTable(rows: Array(rows[start..<end]), pageWidth: pageWidth) else {
+            return nil
+        }
+        return start..<end
+    }
+
+    private static func isTable(rows: [Row], pageWidth: CGFloat) -> Bool {
+        guard rows.count >= 3 else { return false }
+        let cells = rows.flatMap(\.cells)
+        guard cells.count >= 6 else { return false }
+
+        // Cluster cell left edges. Article columns also repeat left edges, so
+        // this only establishes the grid; the fill-ratio check below separates
+        // table cells from full-width article lines.
+        let tolerance = max(0.008, pageWidth * 0.025)
+        let starts = cells.map(\.frame.minX).sorted()
+        var anchors: [CGFloat] = []
+        for start in starts {
+            if let last = anchors.last, abs(start - last) <= tolerance {
+                continue
+            }
+            anchors.append(start)
+        }
+        guard anchors.count >= 2 else { return false }
+
+        var columnCells = Array(repeating: [RecognizedLine](), count: anchors.count)
+        var rowColumnCounts: [Int] = []
+        for row in rows {
+            var columns = Set<Int>()
+            for cell in row.cells {
+                guard let index = nearestAnchor(to: cell.frame.minX, in: anchors) else {
+                    continue
+                }
+                guard abs(cell.frame.minX - anchors[index]) <= tolerance else {
+                    continue
+                }
+                columnCells[index].append(cell)
+                columns.insert(index)
+            }
+            rowColumnCounts.append(columns.count)
+        }
+
+        guard anchors.count >= 2,
+              columnCells.allSatisfy({ $0.count >= 2 }) else {
+            return false
+        }
+        let alignedRows = rowColumnCounts.filter { $0 >= 2 }.count
+        guard alignedRows >= max(3, Int(Double(rows.count) * 0.8)) else {
+            return false
+        }
+
+        // If cells fill their column, this is article text, not a table.
+        // At least half of the columns must have visibly shorter cells.
+        let fillRatios = columnCells.map { cells -> CGFloat in
+            let widths = cells.map(\.frame.width)
+            let maximum = widths.max() ?? 1
+            return widths.reduce(0, +) / CGFloat(max(widths.count, 1)) / max(maximum, 0.001)
+        }
+        let medianFill = fillRatios.sorted()[fillRatios.count / 2]
+        return medianFill < 0.82
+    }
+
+    private static func nearestAnchor(to value: CGFloat, in anchors: [CGFloat]) -> Int? {
+        anchors.enumerated().min {
+            abs($0.element - value) < abs($1.element - value)
+        }?.offset
+    }
+
+    private static func tableText(rows: [Row]) -> String {
+        rows.map { row in
+            row.cells
+                .sorted { $0.frame.minX < $1.frame.minX }
+                .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: "\t")
+        }
+        .filter { !$0.isEmpty }
+        .joined(separator: "\n")
+    }
+
+    // MARK: - Multi-column articles
+
     private struct ColumnSplit {
-        let gutterStart: CGFloat
-        let gutterEnd: CGFloat
-        let left: [RecognizedLine]
-        let right: [RecognizedLine]
+        let columns: [ClosedRange<CGFloat>]
+        let gutters: [ClosedRange<CGFloat>]
         let fullWidth: [RecognizedLine]
     }
 
-    /// Detect an article-style two-column layout from the empty vertical
-    /// gutter. Full-width titles/footers are excluded from gutter detection
-    /// and placed back as horizontal separators. Requiring at least three
-    /// lines per side avoids turning a single row of two fragments (or a
-    /// three-line caption) into a column boundary.
-    private static func twoColumnSplit(in lines: [RecognizedLine]) -> ColumnSplit? {
+    /// Detect article columns from empty vertical gutters. Full-width
+    /// titles/footers are excluded from gutter detection and placed back as
+    /// horizontal separators. Requiring at least three lines per column avoids
+    /// turning a row of table cells (or a short caption) into a column layout.
+    private static func columnSplit(in lines: [RecognizedLine]) -> ColumnSplit? {
         guard lines.count >= 6 else { return nil }
         let minX = lines.map(\.frame.minX).min() ?? 0
         let maxX = lines.map(\.frame.maxX).max() ?? 0
         let pageWidth = maxX - minX
         guard pageWidth > 0.05 else { return nil }
 
-        // Lines wider than 60% of the page are headers, footers or
-        // full-width figures; they must not close the gutter used to detect
-        // the columns.
         let narrow = lines.filter { $0.frame.width <= pageWidth * 0.60 }
         guard narrow.count >= 6 else { return nil }
 
@@ -97,34 +239,64 @@ enum OCRTextLayout {
         }
         intervals.removeAll(keepingCapacity: false)
 
-        var best: (start: CGFloat, end: CGFloat)?
+        let minimumGutter = max(0.012, pageWidth * 0.03)
+        var gutters: [ClosedRange<CGFloat>] = []
         for (left, right) in zip(merged, merged.dropFirst()) {
             let width = right.start - left.end
-            if width >= max(0.012, pageWidth * 0.03),
-               width > (best.map { $0.end - $0.start } ?? 0) {
-                best = (left.end, right.start)
+            if width >= minimumGutter {
+                gutters.append(left.end...right.start)
             }
         }
-        guard let gap = best else { return nil }
+        guard !gutters.isEmpty else { return nil }
+
+        // Build column ranges from page edges and gutters. A gap that is only
+        // an isolated short line will leave a column with fewer than three
+        // lines and be rejected below.
+        var columns: [ClosedRange<CGFloat>] = []
+        var start = minX
+        for gutter in gutters {
+            guard gutter.lowerBound > start else { return nil }
+            columns.append(start...gutter.lowerBound)
+            start = gutter.upperBound
+        }
+        columns.append(start...maxX)
+        guard columns.count >= 2 else { return nil }
 
         let tolerance: CGFloat = 0.004
-        let left = lines.filter { $0.frame.maxX <= gap.start + tolerance }
-        let right = lines.filter { $0.frame.minX >= gap.end - tolerance }
-        let full = lines.filter {
-            $0.frame.maxX > gap.start + tolerance && $0.frame.minX < gap.end - tolerance
+        func columnIndex(for line: RecognizedLine) -> Int? {
+            let center = line.frame.midX
+            if let index = columns.firstIndex(where: { $0.contains(center) }) {
+                return index
+            }
+            return columns.enumerated().min {
+                abs(($0.element.lowerBound + $0.element.upperBound) / 2 - center)
+                    < abs(($1.element.lowerBound + $1.element.upperBound) / 2 - center)
+            }?.offset
         }
-        guard left.count >= 3, right.count >= 3 else { return nil }
-        guard left.map(\.frame.minX).max() ?? 0 < gap.start,
-              right.map(\.frame.maxX).min() ?? 1 > gap.end else {
+
+        func spansGutter(_ line: RecognizedLine) -> Bool {
+            gutters.contains {
+                line.frame.minX < $0.lowerBound - tolerance
+                    && line.frame.maxX > $0.upperBound + tolerance
+            }
+        }
+
+        let fullWidth = lines.filter {
+            $0.frame.width > pageWidth * 0.60 || spansGutter($0)
+        }
+        let columnLines = columns.enumerated().map { index, _ in
+            lines.filter { line in
+                guard !fullWidth.contains(line) else { return false }
+                return columnIndex(for: line) == index
+            }
+        }
+
+        guard columns.count >= 2,
+              columns.allSatisfy({ $0.upperBound - $0.lowerBound >= pageWidth * 0.12 }),
+              columnLines.allSatisfy({ $0.count >= 3 }) else {
             return nil
         }
-        return ColumnSplit(
-            gutterStart: gap.start,
-            gutterEnd: gap.end,
-            left: left,
-            right: right,
-            fullWidth: full
-        )
+        return ColumnSplit(columns: columns, gutters: gutters, fullWidth: fullWidth)
     }
 
     private static func columnAwareText(
@@ -133,25 +305,28 @@ enum OCRTextLayout {
     ) -> String? {
         let separators = split.fullWidth.sorted { $0.frame.midY < $1.frame.midY }
 
-        let tolerance: CGFloat = 0.004
-        func isLeft(_ line: RecognizedLine) -> Bool {
-            line.frame.maxX <= split.gutterStart + tolerance
-        }
-        func isRight(_ line: RecognizedLine) -> Bool {
-            line.frame.minX >= split.gutterEnd - tolerance
+        func columnIndex(for line: RecognizedLine) -> Int? {
+            let center = line.frame.midX
+            if let index = split.columns.firstIndex(where: { $0.contains(center) }) {
+                return index
+            }
+            return nil
         }
         func segmentText(_ segment: [RecognizedLine]) -> String? {
-            let left = segment.filter(isLeft)
-            let right = segment.filter(isRight)
-            let full = segment.filter { !isLeft($0) && !isRight($0) }
-            guard !left.isEmpty || !right.isEmpty || !full.isEmpty else { return nil }
-            if left.isEmpty || right.isEmpty {
-                return layoutText(from: segment)
+            var columns = Array(repeating: [RecognizedLine](), count: split.columns.count)
+            var full: [RecognizedLine] = []
+            for line in segment {
+                if split.fullWidth.contains(line) {
+                    full.append(line)
+                } else if let index = columnIndex(for: line) {
+                    columns[index].append(line)
+                } else {
+                    full.append(line)
+                }
             }
-            let leftText = layoutText(from: left)
-            let rightText = layoutText(from: right)
             let fullText = layoutText(from: full)
-            return [fullText, leftText, rightText]
+            let columnTexts = columns.compactMap { layoutText(from: $0) }
+            return ([fullText] + columnTexts)
                 .compactMap { $0 }
                 .filter { !$0.isEmpty }
                 .joined(separator: "\n\n")
@@ -178,6 +353,8 @@ enum OCRTextLayout {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return result.isEmpty ? nil : result
     }
+
+    // MARK: - Shared row/paragraph logic
 
     /// A wrapped line only ends early when the next word does not fit, so
     /// room for that word plus slack means the line was broken on purpose.
@@ -234,6 +411,7 @@ enum OCRTextLayout {
     private struct Row {
         var text: String
         var frame: CGRect
+        var cells: [RecognizedLine]
     }
 
     private static func rows(of lines: [RecognizedLine]) -> [Row] {
@@ -264,7 +442,7 @@ enum OCRTextLayout {
             let frame = ordered.dropFirst().reduce(ordered[0].frame) {
                 $0.union($1.frame)
             }
-            return Row(text: text, frame: frame)
+            return Row(text: text, frame: frame, cells: ordered)
         }
     }
 }

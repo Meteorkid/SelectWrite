@@ -85,3 +85,11 @@
 - 重新用 `ditto` 解压正式 `0.4.3 / 8` 到 `/tmp/prod-046-043`，检查 0.4.6 feed；窗口是正常 “Software Update”，按钮包含 `Install Update`，说明 `belowVersion 8` 没有把构建号 8 误判为信息型。点击后同样因自动测试点击落在启动后不足 3 秒而被旧计时器取消；等待超过 3 秒后 Quit，Sparkle 完成替换为 `0.4.6 / 11`，签名通过。证实 0.4.3 仍可自动更新，0.4.6 的修复从下一轮更新开始生效。
 - 正式 `0.4.2 / 7` 副本检查 0.4.6 feed，出现 570×402 窗口，文案为 “Would you like to learn more about this update on the web?”，按钮为 `Remind Me Later`、`Learn More…`、`Skip This Version`，没有 `Install Update`；`belowVersion 8` 对 0.4.2 继续生效。
 - 对 0.4.6 App 单独执行启动后约 1 秒的 AppleEvent quit，日志为 `NSTerminateNow` 并退出；启动早期 SwiftUI 场景请求的 `NSTerminateCancel` 仍在日志中。测试后恢复 `com.meteor.SelectionTranslator` 偏好，`SULastCheckTime` 回到 `2026-11-28 08:07:05 +0000`，无 SelectionTranslator 进程运行。
+
+## 0.4.7 OCR 多栏与表格回归
+
+- `OCRTextLayout` 现在先尝试规则表格，再尝试 2 栏及更多栏，最后回退单栏。表格按行输出、单元格之间用 `\t`；文章分栏按全宽标题/页脚切段后，段内从左到右读栏。
+- 新增 4 个 XCTest：三栏文章、4×3 表格、标题 + 表格混合、2 列表格；`OCRTextLayoutTests` 18 个用例全过，全量 71 tests、0 failures，`xcodebuild analyze` 通过。
+- 真实 Vision 合成页面验证：1600×1000 三栏页面输出 `A1 column text`、`A2…`、`A3…`，随后 `B1…`、`B2…`、`B3…`，最后 `C1…`、`C2…`、`C3…`，栏顺序正确；标题与栏间空行受 Vision 行框和原始绘制间距影响，但未出现跨栏串行。
+- 同一个合成表格页面输出 `Name\tAge\tCity` / `Alice\t30\tBeijing` / `Bob\t25\tShanghai` / `Carol\t41\tShenzhen`，列没有错位，也没有把表头并成一行。
+- 已知边界：合并单元格、跨行跨列、竖排、倾斜拍照、手写表格未覆盖；表格列宽完全相等时可能与等宽文章行无法区分，回退普通阅读顺序。
