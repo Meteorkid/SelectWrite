@@ -78,3 +78,10 @@
 - `ApplicationTerminationTests` 更新为 4 个用例：启动完成前取消、完成后允许、完成后立即允许、测试宿主始终取消；全量 67 tests、0 failures，`xcodebuild analyze` 通过。
 - 对构建出的 0.4.6 App 执行 AppleEvent quit：启动后约 1 秒发送，日志返回 `NSTerminateNow` 并退出，说明完成后不需要再等固定计时；启动早期场景请求的 `NSTerminateCancel` 仍出现在日志中，早期保护没有丢失。
 - 0.4.5 及更早版本升级到 0.4.6 时仍执行旧应用的 3 秒计时器；本修复从 0.4.6 起对后续 Sparkle 安装生效。
+
+## 0.4.6 生产 feed 回归
+
+- 正式 `0.4.5 / 10` 副本检查 0.4.6 生产 feed，出现 570×402 的 “Software Update” 窗口与 `Install Update`；点击后因为副本实际启动到点击不足 3 秒，旧版 `0.4.5` 的计时器仍返回 `NSTerminateCancel`，窗口停在 “Updating”。等待超过 3 秒后发送 Quit AppleEvent，旧进程返回 `NSTerminateNow`，Sparkle 完成替换；版本变为 `0.4.6 / 11`，`codesign --verify --deep --strict` 通过。手动退出路径没有自动重启。
+- 重新用 `ditto` 解压正式 `0.4.3 / 8` 到 `/tmp/prod-046-043`，检查 0.4.6 feed；窗口是正常 “Software Update”，按钮包含 `Install Update`，说明 `belowVersion 8` 没有把构建号 8 误判为信息型。点击后同样因自动测试点击落在启动后不足 3 秒而被旧计时器取消；等待超过 3 秒后 Quit，Sparkle 完成替换为 `0.4.6 / 11`，签名通过。证实 0.4.3 仍可自动更新，0.4.6 的修复从下一轮更新开始生效。
+- 正式 `0.4.2 / 7` 副本检查 0.4.6 feed，出现 570×402 窗口，文案为 “Would you like to learn more about this update on the web?”，按钮为 `Remind Me Later`、`Learn More…`、`Skip This Version`，没有 `Install Update`；`belowVersion 8` 对 0.4.2 继续生效。
+- 对 0.4.6 App 单独执行启动后约 1 秒的 AppleEvent quit，日志为 `NSTerminateNow` 并退出；启动早期 SwiftUI 场景请求的 `NSTerminateCancel` 仍在日志中。测试后恢复 `com.meteor.SelectionTranslator` 偏好，`SULastCheckTime` 回到 `2026-11-28 08:07:05 +0000`，无 SelectionTranslator 进程运行。
