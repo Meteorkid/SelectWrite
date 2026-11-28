@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.5 — 2026-11-29
+
+品牌图标版本；版本 `0.4.5 / build 10`。功能、快捷键、数据格式和默认设置均未改变。
+
+- 主 App 新增 `Support/Assets.xcassets/AppIcon.appiconset`，完整覆盖 16–1024 像素的 10 个 macOS 图标槽位；图标沿用蓝色渐变与白色“译”字形，包含细描边和轻微投影。
+- `CFBundleIconName` 指向 `AppIcon`，构建生成 `AppIcon.icns` 与 `Assets.car`；Safari 容器 App 同步生成同一套图标。
+- 图标由 `scripts/generate-app-icon.swift` 用 AppKit 绘制，不依赖外部图片素材；小尺寸减少玻璃层以保持对比度。
+- 66 个 XCTest 全部通过，`xcodebuild analyze` 通过；图标预览见 `docs/screenshots/app-icon.png`。
+
 ## 0.4.4 — 2026-11-28
 
 剪贴板降级的键盘布局兼容性修复；版本 `0.4.4 / build 9`。本版不改变界面、设置或默认快捷键。

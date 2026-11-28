@@ -56,3 +56,10 @@
 - 点击 `Install Update` 后经过下载与 “Updating 划词翻译” 阶段，进程被替换并重新拉起；`CFBundleShortVersionString` 从 `0.4.3` 变为 `0.4.4`，`CFBundleVersion` 从 `8` 变为 `9`，`codesign --verify --deep --strict` 通过。0.4.3 的退出保护没有阻塞安装。
 - 重新用 `ditto` 解压正式 `0.4.2 / 7`，在同样清空 `SULastCheckTime` 的条件下检查新 feed：窗口文案为 “Would you like to learn more about this update on the web?”，按钮为 `Learn More…`，没有 `Install Update`。说明 0.4.4 条目的信息型限制对 0.4.2 仍生效，不会再次触发卡住的自动安装。
 - 测试副本位于 `/tmp/prod-043`（已被更新为 0.4.4/9）与 `/tmp/prod2-042-new`；测试前备份、测试后已恢复 `com.meteor.SelectionTranslator` 偏好（`SULastCheckTime` 回到 `2026-11-28 08:07:05 +0000`）。
+
+## 0.4.5 AppIcon 回归
+
+- `assetutil --info` 确认 `Assets.car` 有 10 个 `Icon Image` rendition，覆盖 16、32、64、128、256、512、1024 像素；构建产物包含 `Contents/Resources/AppIcon.icns`，`Info.plist` 的 `CFBundleIconName` 为 `AppIcon`。
+- 用临时 bundle ID 复制已签名 App 并重新注册 LaunchServices 后，`NSWorkspace.icon(forFile:)` 能读回蓝色圆角“译”图标，说明资产目录和 `CFBundleIconName` 生效。
+- 原 bundle ID 的 `NSWorkspace` 读数一度仍是通用文稿图标，属于 LaunchServices/Finder 图标缓存；重新登录、重启 Finder 或安装后系统会刷新。用新 bundle ID 验证排除了图标资产本身的问题。
+- 图标预览保存为 `docs/screenshots/app-icon.png`；`scripts/generate-app-icon.swift` 可复现生成主 App 与 Safari 容器 App 的完整尺寸。

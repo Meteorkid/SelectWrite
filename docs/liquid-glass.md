@@ -70,4 +70,4 @@
 - macOS 26 使用系统 `glassEffect`；macOS 14/15 使用材质 + 高光描边 fallback，外观接近但不具备系统级桌面折射。
 - 版本已 bump 到 `0.4.0 / build 5`；GitHub Release 会包含本主题的 App 包和源码包。
 - 权限面板需要撤销屏幕录制权限才能真实触发，本轮只截了错误提示面板；两者共用同一 `STPanelSurface` 和主题注入路径。
-- 主 App 仍没有自定义 `AppIcon`；要延伸到 Dock/Finder 需要另做图标资产。
+- 主 App 已有自定义 `AppIcon`（`0.4.5`），沿用同一条蓝色渐变与白色“译”品牌标记；Dock/Finder 使用资产目录生成的图标，不随液态玻璃主题切换。
