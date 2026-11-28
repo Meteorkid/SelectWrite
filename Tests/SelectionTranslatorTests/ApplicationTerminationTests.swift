@@ -2,35 +2,40 @@ import XCTest
 @testable import SelectionTranslator
 
 final class ApplicationTerminationTests: XCTestCase {
-    func testStartupGraceCancelsQuit() {
-        let started = Date(timeIntervalSince1970: 1_000)
+    func testQuitIsCancelledBeforeLaunchFinishes() {
         XCTAssertFalse(
             ApplicationTerminationPolicy.shouldTerminate(
-                processStartedAt: started,
-                now: started.addingTimeInterval(2.9),
+                hasFinishedLaunching: false,
                 isTestHost: false
             )
         )
     }
 
-    func testQuitIsAllowedAfterGrace() {
-        let started = Date(timeIntervalSince1970: 1_000)
+    func testQuitIsAllowedAfterLaunchFinishes() {
         XCTAssertTrue(
             ApplicationTerminationPolicy.shouldTerminate(
-                processStartedAt: started,
-                now: started.addingTimeInterval(3.0),
+                hasFinishedLaunching: true,
                 isTestHost: false
             )
         )
     }
 
-    func testTestHostAlwaysCancelsQuit() {
-        let started = Date(timeIntervalSince1970: 1_000)
+    func testFinishedLaunchStillBlocksTestHost() {
         XCTAssertFalse(
             ApplicationTerminationPolicy.shouldTerminate(
-                processStartedAt: started,
-                now: started.addingTimeInterval(10),
+                hasFinishedLaunching: true,
                 isTestHost: true
+            )
+        )
+    }
+
+    func testQuitIsAllowedImmediatelyAfterLaunchFinishes() {
+        // There is no separate time gate after the delegate has completed
+        // launching; Sparkle must be able to quit a just-finished app.
+        XCTAssertTrue(
+            ApplicationTerminationPolicy.shouldTerminate(
+                hasFinishedLaunching: true,
+                isTestHost: false
             )
         )
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.6 — 2026-11-29
+
+启动退出边界修复；版本 `0.4.6 / build 11`。不改变界面、快捷键或数据格式。
+
+- 退出保护从“进程启动满 3 秒”改为明确的 `hasFinishedLaunching` 状态：`applicationDidFinishLaunching` 完成前继续取消 SwiftUI 场景初始化退出请求，完成后菜单、系统注销和 Sparkle 安装请求立即允许退出。
+- 解决 Sparkle 安装请求落在启动后 3 秒内时被 `ApplicationTerminationPolicy` 取消、安装窗口停在 “Updating” 的边界。
+- XCTest 宿主仍始终取消退出；`ApplicationTerminationTests` 更新为 4 个用例，全量 67 tests 通过，`xcodebuild analyze` 通过。
+- 0.4.5 及更早版本升级到 0.4.6 时仍走旧计时器；启动状态修复从 0.4.6 起对后续更新生效。
+
 ## 0.4.5 — 2026-11-29
 
 品牌图标版本；版本 `0.4.5 / build 10`。功能、快捷键、数据格式和默认设置均未改变。

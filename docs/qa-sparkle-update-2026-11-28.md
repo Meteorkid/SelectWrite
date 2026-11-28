@@ -71,3 +71,10 @@
 - 等超过 3 秒后发送 Quit AppleEvent，日志返回 `NSTerminateNow`；Sparkle 完成替换，`CFBundleShortVersionString` 变为 `0.4.5`、`CFBundleVersion` 变为 `10`，`codesign --verify --deep --strict` 通过。手动退出路径没有自动重启。
 - 真实用户场景里，更新窗口要等下载完成后才会出现，通常已超过启动宽限期；但如果用户在首次启动后 3 秒内点击安装，仍可能遇到同一等待。后续可把“启动宽限”改为“已收到 `applicationDidFinishLaunching` 且场景初始化完成”的更明确状态，而不是纯计时。
 - 测试前备份、测试后已恢复 `com.meteor.SelectionTranslator` 偏好（`SULastCheckTime` 回到 `2026-11-28 08:07:05 +0000`）。
+
+## 0.4.6 启动退出边界修复
+
+- `ApplicationTerminationPolicy` 移除 `processStartedAt` 与 3 秒计时，改为 `hasFinishedLaunching`：`AppDelegate` 只在 `applicationDidFinishLaunching` 完整结束后置真；此前 AppKit 的 SwiftUI 场景初始化退出请求仍返回 `NSTerminateCancel`。
+- `ApplicationTerminationTests` 更新为 4 个用例：启动完成前取消、完成后允许、完成后立即允许、测试宿主始终取消；全量 67 tests、0 failures，`xcodebuild analyze` 通过。
+- 对构建出的 0.4.6 App 执行 AppleEvent quit：启动后约 1 秒发送，日志返回 `NSTerminateNow` 并退出，说明完成后不需要再等固定计时；启动早期场景请求的 `NSTerminateCancel` 仍出现在日志中，早期保护没有丢失。
+- 0.4.5 及更早版本升级到 0.4.6 时仍执行旧应用的 3 秒计时器；本修复从 0.4.6 起对后续 Sparkle 安装生效。

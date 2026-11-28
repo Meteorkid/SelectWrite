@@ -48,6 +48,7 @@ fi
 
 "$SPARKLE_BIN/generate_appcast" \
   "${SIGN_ARGS[@]}" \
+  --maximum-versions 0 \
   --download-url-prefix "https://github.com/Meteorkid/SelectionTranslator/releases/download/$TAG/" \
   "$WORK"
 

@@ -2,9 +2,9 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// AppKit sends at least one quit request while SwiftUI is still building
-    /// the MenuBarExtra scene. Ignore only this short startup window; later
-    /// menu, logout and Sparkle termination requests must proceed.
-    private let processStartedAt = Date()
+    /// the MenuBarExtra scene. Ignore termination until launch has completed;
+    /// later menu, logout and Sparkle termination requests must proceed.
+    private var hasFinishedLaunching = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 AppState.shared?.openSettings()
             }
         }
+
+        hasFinishedLaunching = true
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -44,14 +46,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // XCTest can send a quit AppleEvent while async tests are still
-        // running; keep the test host alive. During the first few seconds,
-        // AppKit's scene setup may also request termination before the menu
-        // bar item exists. Once the app is actually running, let menu, system
-        // logout and Sparkle installation quit normally.
+        // running; keep the test host alive. During scene setup AppKit may
+        // request termination before the menu bar item exists; the delegate
+        // flag is false until `applicationDidFinishLaunching` completes. Once
+        // the app is actually running, let menu, system logout and Sparkle
+        // installation quit normally.
         let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         if ApplicationTerminationPolicy.shouldTerminate(
-            processStartedAt: processStartedAt,
-            now: Date(),
+            hasFinishedLaunching: hasFinishedLaunching,
             isTestHost: isTestHost
         ) {
             return .terminateNow
