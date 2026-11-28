@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.8 — 2026-11-29
+
+修复启动自动终止；版本 `0.4.8 / build 13`。保留 0.4.7 的 OCR 多栏/表格版面。
+
+- 0.4.6 的 `hasFinishedLaunching` 直接放行 AppKit automatic termination，导致无普通窗口的菜单栏 App 在启动后约 0.2 秒自动退出；0.4.8 改为仅在显式退出请求或存在可见应用窗口时放行。
+- `NSStatusBarWindow`（约 34×33）不再被当作可见应用窗口；Sparkle 更新窗口、设置窗口等才计入。
+- 菜单“退出”设置 `explicitTerminationRequested`；AppleEvent 退出通过 `NSAppleEventManager.currentAppleEvent` 识别；XCTest 宿主继续始终取消。
+- 全量 72 tests、0 failures，`xcodebuild analyze` 通过；0.4.8 App 启动后持续运行超过 10 秒，automatic termination 返回 `NSTerminateCancel`，AppleEvent quit 正常返回 `NSTerminateNow`。
+- 0.4.6/0.4.7 无法可靠自动更新，需手动下载 0.4.8 覆盖。
+
 ## 0.4.7 — 2026-11-29
 
 OCR 多栏与表格版面；版本 `0.4.7 / build 12`。界面、快捷键和数据格式不变。

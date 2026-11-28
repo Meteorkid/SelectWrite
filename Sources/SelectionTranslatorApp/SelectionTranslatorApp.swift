@@ -11,6 +11,14 @@ struct SelectionTranslatorApp: App {
             MenuBarContent(appState: appState)
         }
         .menuBarExtraStyle(.menu)
+        .commands {
+            CommandGroup(replacing: .appTermination) {
+                Button("退出") {
+                    (NSApp.delegate as? AppDelegate)?.requestTermination()
+                    NSApp.terminate(nil)
+                }
+            }
+        }
     }
 }
 
@@ -54,6 +62,7 @@ private struct MenuBarContent: View {
         }
         Divider()
         Button("退出") {
+            (NSApp.delegate as? AppDelegate)?.requestTermination()
             NSApp.terminate(nil)
         }
     }

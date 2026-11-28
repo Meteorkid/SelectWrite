@@ -6,16 +6,44 @@ final class ApplicationTerminationTests: XCTestCase {
         XCTAssertFalse(
             ApplicationTerminationPolicy.shouldTerminate(
                 hasFinishedLaunching: false,
-                isTestHost: false
+                isTestHost: false,
+                isExplicitRequest: true,
+                hasVisibleWindow: true
             )
         )
     }
 
-    func testQuitIsAllowedAfterLaunchFinishes() {
+    func testAutomaticTerminationIsCancelledAfterLaunch() {
+        // A menu-bar app has no regular window; AppKit's automatic termination
+        // probes must not close it just because the scene is not built yet.
+        XCTAssertFalse(
+            ApplicationTerminationPolicy.shouldTerminate(
+                hasFinishedLaunching: true,
+                isTestHost: false,
+                isExplicitRequest: false,
+                hasVisibleWindow: false
+            )
+        )
+    }
+
+    func testVisibleUpdateWindowAllowsTermination() {
         XCTAssertTrue(
             ApplicationTerminationPolicy.shouldTerminate(
                 hasFinishedLaunching: true,
-                isTestHost: false
+                isTestHost: false,
+                isExplicitRequest: false,
+                hasVisibleWindow: true
+            )
+        )
+    }
+
+    func testExplicitQuitAllowsTerminationWithoutWindow() {
+        XCTAssertTrue(
+            ApplicationTerminationPolicy.shouldTerminate(
+                hasFinishedLaunching: true,
+                isTestHost: false,
+                isExplicitRequest: true,
+                hasVisibleWindow: false
             )
         )
     }
@@ -24,18 +52,9 @@ final class ApplicationTerminationTests: XCTestCase {
         XCTAssertFalse(
             ApplicationTerminationPolicy.shouldTerminate(
                 hasFinishedLaunching: true,
-                isTestHost: true
-            )
-        )
-    }
-
-    func testQuitIsAllowedImmediatelyAfterLaunchFinishes() {
-        // There is no separate time gate after the delegate has completed
-        // launching; Sparkle must be able to quit a just-finished app.
-        XCTAssertTrue(
-            ApplicationTerminationPolicy.shouldTerminate(
-                hasFinishedLaunching: true,
-                isTestHost: false
+                isTestHost: true,
+                isExplicitRequest: true,
+                hasVisibleWindow: true
             )
         )
     }

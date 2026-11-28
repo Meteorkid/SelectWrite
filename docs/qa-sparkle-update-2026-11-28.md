@@ -93,3 +93,11 @@
 - 真实 Vision 合成页面验证：1600×1000 三栏页面输出 `A1 column text`、`A2…`、`A3…`，随后 `B1…`、`B2…`、`B3…`，最后 `C1…`、`C2…`、`C3…`，栏顺序正确；标题与栏间空行受 Vision 行框和原始绘制间距影响，但未出现跨栏串行。
 - 同一个合成表格页面输出 `Name\tAge\tCity` / `Alice\t30\tBeijing` / `Bob\t25\tShanghai` / `Carol\t41\tShenzhen`，列没有错位，也没有把表头并成一行。
 - 已知边界：合并单元格、跨行跨列、竖排、倾斜拍照、手写表格未覆盖；表格列宽完全相等时可能与等宽文章行无法区分，回退普通阅读顺序。
+
+## 0.4.7 启动自动终止回归与 0.4.8 修复
+
+- 0.4.7 构建出的 App 通过 `open -n` 启动后约 0.2 秒被 AppKit automatic termination 关闭：日志为 `applicationShouldTerminate: NSTerminateNow`，随后 `Termination complete`。
+- 根因不是显式退出：`NSApp.windows` 只有一个 `NSStatusBarWindow:true:(0.0, -17.0, 34.0, 33.0)`；0.4.6/0.4.7 的 `hasFinishedLaunching` 在 `applicationDidFinishLaunching` 后为真，`applicationShouldTerminate` 直接放行，未区分 automatic termination。
+- 0.4.8 改为仅在 `explicitTerminationRequested` 为真、当前有 AppleEvent，或存在尺寸至少 200×100 的可见应用窗口时放行；34×33 的 `NSStatusBarWindow` 被排除。菜单“退出”调用 `requestTermination()` 设置显式标记；AppleEvent quit/系统注销由 `NSAppleEventManager.currentAppleEvent` 识别。
+- 0.4.8 Debug App 启动后持续运行超过 10 秒；日志显示 automatic termination 返回 `NSTerminateCancel`、`Termination aborted`。随后发送 AppleEvent quit，返回 `NSTerminateNow` 并正常退出。
+- `ApplicationTerminationTests` 从 4 个用例扩展到 5 个：启动前取消、启动后无显式请求且无可见窗口取消、可见更新窗口允许、显式退出允许、测试宿主取消。全量 72 tests、0 failures，`xcodebuild analyze` 通过。
