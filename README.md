@@ -2,17 +2,15 @@
 
 一个 macOS 原生、轻量的阅读辅助 App。重点不是接更多翻译网站，而是把**选区所在的句子、段落和整篇文章**一起交给翻译引擎，让单词和句子在原文语境里解释，再用一个不抢焦点的浮窗展示结果。
 
-当前版本：**v0.4.3**（build 8）｜macOS 14+｜arm64｜Apache-2.0｜[下载最新版](https://github.com/Meteorkid/SelectionTranslator/releases/latest)｜[更新说明](docs/release-notes-0.4.3.md)
+当前版本：**v0.4.4**（build 9）｜macOS 14+｜arm64｜Apache-2.0｜[下载最新版](https://github.com/Meteorkid/SelectionTranslator/releases/latest)｜[更新说明](docs/release-notes-0.4.4.md)
 
-## 0.4.3 更新摘要
+## 0.4.4 更新摘要
 
-这一版是 `0.4.2` 发布后的持续加固，收进 `main` 上 79 个修复与验证提交，不改变基本交互：
+这一版是剪贴板取词的键盘布局兼容性修复，不改变界面、设置或默认快捷键：
 
-- **可靠性**：修正 Carbon 快捷键修饰位；启动后 3 秒内忽略 AppKit 的退出请求；退出时终止 OCR 子进程；损坏的历史库自动备份后重建，损坏设置与账户文件先备份再恢复默认。
-- **阅读体验**：OCR 支持文章式双栏阅读顺序；文档上下文失败时禁用编辑并提供可见提示；离线词库后台预加载，系统词典/离线词库查找移出主线程。
-- **隐私与账户隔离**：外部 URL 调用方按 bundle ID + 证书固定；私网 HTTP 只接受真正的私有 IPv4 字面量；账户切换隐藏旧面板、同步保存旧上下文；历史导出流式化并固定 `0600`。
-- **API Key 按需读取**：词典和缓存命中不再预读 Keychain，只有真正走模型或点击“语境解释”时才读取。
-- **验证**：59 个 XCTest 全过；`xcodebuild analyze` 通过；本地 0.4.2 → 0.4.3 测试包已实机跑通 Sparkle 自动检查、EdDSA 校验、下载、替换与重启动（测试旧包为 Debug 构建改版本号，不代表正式 0.4.2）。
+- **键盘布局感知的 `⌘C`**：剪贴板降级不再固定使用 ANSI `C` 键码，而是按当前布局找出真正产生 `c` 的键码；Dvorak 等布局不再复制不到选区。
+- **安全回退**：布局不暴露 Unicode 键位表或找不到 `c` 时，仍回退 `kVK_ANSI_C`，QWERTY 行为不变。
+- **验证**：66 个 XCTest 全过，`xcodebuild analyze` 通过。当前测试机只安装 ABC 布局，Dvorak 的真实切换未在本机复现；当前布局解析在 ABC 上验证，纯映射逻辑由单元测试锁定。
 
 ## 界面
 
@@ -22,11 +20,11 @@ UI 使用一套集中定义的 macOS 视觉系统：品牌头、分组标题、�
 
 GitHub Releases：<https://github.com/Meteorkid/SelectionTranslator/releases/latest>
 
-- `SelectionTranslator-0.4.3.zip`：可直接打开的 App，**arm64 / Apache-2.0 / Apple Development 开发签名**，尚未用 Developer ID 公证。首次打开可能被 Gatekeeper 拦截，请在 Finder 里右键“打开”，或到系统设置里允许。
-- `SelectionTranslator-0.4.3-source.zip`：源码、脚本、浏览器扩展、设计文档和更新说明。
+- `SelectionTranslator-0.4.4.zip`：可直接打开的 App，**arm64 / Apache-2.0 / Apple Development 开发签名**，尚未用 Developer ID 公证。首次打开可能被 Gatekeeper 拦截，请在 Finder 里右键“打开”，或到系统设置里允许。
+- `SelectionTranslator-0.4.4-source.zip`：源码、脚本、浏览器扩展、设计文档和更新说明。
 - 也可以从源码构建；步骤见下方「构建与测试」。
 
-> 从 `0.4.0` 升级：请手动下载 `0.4.3` 覆盖安装一次；`0.4.1` / `0.4.2` 能检查到 `0.4.3`，但旧版的退出保护会拦住 Sparkle 自动安装。本版对旧版本只展示“Learn More”，请从 Release 页面手动下载覆盖；`0.4.3` 及以后可正常自动更新。
+> 从 `0.4.0` 升级：请手动下载 `0.4.4` 覆盖安装一次；`0.4.1` / `0.4.2` 能检查到 `0.4.3` / `0.4.4`，但旧版的退出保护会拦住 Sparkle 自动安装。生产 appcast 对旧版本只展示“Learn More”，请从 Release 页面手动下载覆盖；`0.4.3` 及以后可正常自动更新。
 
 ## 已实现
 
@@ -91,7 +89,7 @@ https://github.com/Meteorkid/SelectionTranslator/releases/latest/download/appcas
 - 设置 → 数据与权限 → 更新：点“检查更新”；菜单栏也有同名入口。
 - Sparkle 负责下载、EdDSA 签名验证、解压与替换；`SUPublicEDKey` 已写入 Info.plist。
 - 自动检查每天最多一次；`SUAllowsAutomaticUpdates=false`，下载/安装前仍需你确认。
-- 当前 feed 以 `v0.4.3` 为基线；`0.4.1` 的 zip 已包含 Sparkle，后续版本可自动检查。
+- 当前 feed 以 `v0.4.4` 为基线；`0.4.1` 的 zip 已包含 Sparkle，后续版本可自动检查。
 
 更新信息不包含翻译内容、历史或 API Key。
 
@@ -153,7 +151,7 @@ xcodebuild test \
 3. 在网页里选中文字：选区旁会出现蓝色“译”按钮；也可以右键“用划词翻译翻译选中内容”，或按 `Ctrl+Shift+Y`。
 4. Chrome 首次会询问是否允许打开 `selectiontranslator://`，允许即可把内容交给本机 App。
 
-扩展发送 `text`、`context`、`document`、`app`、`title`、`source` 参数；App 会按当前账户的文档上下文与降级链处理。扩展清单版本与主 App 同步为 `0.4.3`。
+扩展发送 `text`、`context`、`document`、`app`、`title`、`source` 参数；App 会按当前账户的文档上下文与降级链处理。扩展清单版本与主 App 同步为 `0.4.4`。
 
 ### Safari
 
@@ -202,4 +200,4 @@ xcodebuild \
 - 当前只有 `Apple Development` 证书，无法完成 Developer ID 公证；`scripts/notarize.sh` 已准备好嵌套 Sparkle 组件的签名流程，但不会伪造“已公证”结果。
 - 不接 MDict、20+ 翻译服务、WebDAV、插件系统、多引擎并排；这些属于大型产品取舍，不是轻量 MVP 的优先项。
 
-更细的版本记录见 [`CHANGELOG.md`](CHANGELOG.md)、[`docs/release-notes-0.4.3.md`](docs/release-notes-0.4.3.md)、[`docs/release-notes-0.4.2.md`](docs/release-notes-0.4.2.md)、[`docs/v0.4.0-status.md`](docs/v0.4.0-status.md) 和 [`docs/easydict-review.md`](docs/easydict-review.md)。
+更细的版本记录见 [`CHANGELOG.md`](CHANGELOG.md)、[`docs/release-notes-0.4.4.md`](docs/release-notes-0.4.4.md)、[`docs/release-notes-0.4.3.md`](docs/release-notes-0.4.3.md)、[`docs/release-notes-0.4.2.md`](docs/release-notes-0.4.2.md)、[`docs/v0.4.0-status.md`](docs/v0.4.0-status.md) 和 [`docs/easydict-review.md`](docs/easydict-review.md)。

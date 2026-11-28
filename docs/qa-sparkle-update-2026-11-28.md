@@ -43,3 +43,9 @@
 
 - `0.4.1 / 6`：用 `ditto` 解压正式包，`codesign --verify --deep --strict` 通过；启动后检查生产 feed，出现 570×402 的信息型更新窗口，不是 546×402 的下载/安装窗口，符合 `< 8` 的 “Learn More” 路径。
 - `0.4.3 / 8`：用 `ditto` 解压正式包，启动并触发检查；`SULastCheckTime` 已更新，说明 feed 请求成功；因为没有更高版本，未出现更新窗口，信息型标签没有反向影响当前版本。
+
+## 0.4.4 键盘布局回归
+
+- `KeyboardLayoutTests` 覆盖纯映射的大小写归一、未知字符返回 nil、当前布局能解析 `c`、ANSI C 常量仍为 8；全量 66 tests 通过。
+- 当前测试机只安装 ABC（`com.apple.keylayout.ABC`）布局；Dvorak 未安装，未做真实布局切换验证。`UCKeyTranslate` 的 Dvorak 分支按当前布局数据解析，理论上不再固定 ANSI C，但发布前如需更强证据，应在安装了 Dvorak 的机器上跑一次真实选区复制。
+- 0.4.4 的 appcast 条目也带 `<sparkle:informationalUpdate><sparkle:belowVersion>8</sparkle:belowVersion>`；否则 0.4.2/7 会再次看到 0.4.4 的安装入口并卡住。0.4.3/8 的构建号不小于 8，仍走正常自动更新。

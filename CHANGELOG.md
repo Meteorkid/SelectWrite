@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.4 — 2026-11-28
+
+剪贴板降级的键盘布局兼容性修复；版本 `0.4.4 / build 9`。本版不改变界面、设置或默认快捷键。
+
+- 剪贴板降级不再固定发送 ANSI `C` 键码。复制前用 `TISCopyCurrentKeyboardLayoutInputSource` 读取当前键盘布局，并用 `UCKeyTranslate` 找到产生字符 `c` 的虚拟键码；Dvorak 等非 QWERTY 布局不再因物理键位不同而复制不到选区。
+- 布局没有暴露 Unicode 键位表或找不到 `c` 时回退 `kVK_ANSI_C`，QWERTY 行为保持不变。
+- 新增 4 个键盘布局单元测试；当前 66 个 XCTest 全部通过，`xcodebuild analyze` 通过。
+- 当前测试机只安装 ABC 布局；Dvorak 的真实切换未在本机复现，当前布局解析路径在 ABC 上验证，纯映射逻辑由测试锁定。
+
 ## 0.4.3 — 2026-11-28
 
 0.4.2 发布后的可靠性、隐私与账户隔离修复；版本 `0.4.3 / build 8`。本版不改变基本交互，集中收进 `main` 上的 79 个提交：

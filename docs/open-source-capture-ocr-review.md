@@ -132,7 +132,7 @@ Chrome 的 `AXValue` 是空的，`AXStringForRange` 也不支持；但 `AXTextMa
 
 - Chromium 树预启用需要 App 先收到激活事件；如果刚切到浏览器就立刻按快捷键，第一次仍可能读不到，第二次通常可用。
 - 部分 Electron App 只暴露 `AXManualAccessibility`，不暴露文本标记；这类 App 仍可能只能拿到 `AXSelectedText`。
-- 剪贴板降级的 `⌘C` 仍使用 ANSI C 键码；Dvorak 等非 QWERTY 布局下需要后续补键盘布局映射。
+- 剪贴板降级的 `⌘C` 已按当前键盘布局解析产生 `c` 的虚拟键码（`TISCopyCurrentKeyboardLayoutInputSource` + `UCKeyTranslate`），布局不暴露键位表时回退 ANSI C。当前测试机只安装 ABC 布局，Dvorak 的真实切换尚未实机验证。
 - 安全输入、密码字段和敏感 App 选择直接失败，不尝试绕过。
 - OCR 版面算法是轻量近似，不处理表格、竖排和多栏复杂版面；需要时再引入更强的版面模型。
 

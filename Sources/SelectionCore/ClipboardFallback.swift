@@ -60,10 +60,25 @@ enum ClipboardFallback {
 
     private static func postCopyCommand(to processIdentifier: pid_t?) -> Bool {
         guard !IsSecureEventInputEnabled(),
-              let source = CGEventSource(stateID: .privateState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_C), keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_C), keyDown: false)
+              let source = CGEventSource(stateID: .privateState)
         else {
+            return false
+        }
+
+        // Resolve the key that produces "c" in the active layout; on Dvorak
+        // this is not kVK_ANSI_C. Keep the ANSI key as a safe fallback if the
+        // input source does not expose a Unicode layout.
+        let keyCode = KeyboardLayout.keyCode(for: "c") ?? CGKeyCode(kVK_ANSI_C)
+        guard let keyDown = CGEvent(
+            keyboardEventSource: source,
+            virtualKey: keyCode,
+            keyDown: true
+        ),
+        let keyUp = CGEvent(
+            keyboardEventSource: source,
+            virtualKey: keyCode,
+            keyDown: false
+        ) else {
             return false
         }
 
