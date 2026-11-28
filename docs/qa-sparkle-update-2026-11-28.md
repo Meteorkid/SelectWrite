@@ -49,3 +49,10 @@
 - `KeyboardLayoutTests` 覆盖纯映射的大小写归一、未知字符返回 nil、当前布局能解析 `c`、ANSI C 常量仍为 8；全量 66 tests 通过。
 - 当前测试机只安装 ABC（`com.apple.keylayout.ABC`）布局；Dvorak 未安装，未做真实布局切换验证。`UCKeyTranslate` 的 Dvorak 分支按当前布局数据解析，理论上不再固定 ANSI C，但发布前如需更强证据，应在安装了 Dvorak 的机器上跑一次真实选区复制。
 - 0.4.4 的 appcast 条目也带 `<sparkle:informationalUpdate><sparkle:belowVersion>8</sparkle:belowVersion>`；否则 0.4.2/7 会再次看到 0.4.4 的安装入口并卡住。0.4.3/8 的构建号不小于 8，仍走正常自动更新。
+
+## 0.4.3 → 0.4.4 生产 feed 回归
+
+- 用正式 `0.4.3 / 8` 包启动并把 `SULastCheckTime` 调到前一晚，自动检查生产 feed；出现 570×402 的 “Software Update” 窗口，标题为 `SelectionTranslator 0.4.4`，按钮为 `Skip This Version`、`Remind Me Later`、`Install Update`。说明 0.4.4 条目的 `belowVersion 8` 没有把构建号 8 误判为信息型更新。
+- 点击 `Install Update` 后经过下载与 “Updating 划词翻译” 阶段，进程被替换并重新拉起；`CFBundleShortVersionString` 从 `0.4.3` 变为 `0.4.4`，`CFBundleVersion` 从 `8` 变为 `9`，`codesign --verify --deep --strict` 通过。0.4.3 的退出保护没有阻塞安装。
+- 重新用 `ditto` 解压正式 `0.4.2 / 7`，在同样清空 `SULastCheckTime` 的条件下检查新 feed：窗口文案为 “Would you like to learn more about this update on the web?”，按钮为 `Learn More…`，没有 `Install Update`。说明 0.4.4 条目的信息型限制对 0.4.2 仍生效，不会再次触发卡住的自动安装。
+- 测试副本位于 `/tmp/prod-043`（已被更新为 0.4.4/9）与 `/tmp/prod2-042-new`；测试前备份、测试后已恢复 `com.meteor.SelectionTranslator` 偏好（`SULastCheckTime` 回到 `2026-11-28 08:07:05 +0000`）。
