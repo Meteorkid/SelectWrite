@@ -1,4 +1,4 @@
-# SelectionTranslator
+# SelectWrite (formerly SelectionTranslator)
 
 Copyright 2026 Meteor. Licensed under the Apache License, Version 2.0.
 The full license text is in the repository's `LICENSE` file and is bundled

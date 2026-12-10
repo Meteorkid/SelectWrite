@@ -20,8 +20,10 @@ final class KeyboardLayoutTests: XCTestCase {
         )
     }
 
-    func testCurrentLayoutCanResolveCopyKey() throws {
-        let keyCode = try XCTUnwrap(KeyboardLayout.keyCode(for: "c"))
+    func testCurrentLayoutCanResolveCopyKey() async throws {
+        let keyCode = try await MainActor.run {
+            try XCTUnwrap(KeyboardLayout.keyCode(for: "c"))
+        }
         XCTAssertLessThan(keyCode, 128)
     }
 

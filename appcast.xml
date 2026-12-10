@@ -1,10 +1,22 @@
-<?xml version="1.0" standalone="yes"?>
-<!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
--->
-<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
-        <title>SelectionTranslator</title>
+        <title>SelectWrite</title>
+        <item>
+            <title>1.0.0</title>
+            <pubDate>Thu, 10 Dec 2026 12:59:26 +0000</pubDate>
+            <sparkle:version>17</sparkle:version>
+            <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.0/SelectWrite-1.0.0.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v1.0.0</link>
+            <sparkle:informationalUpdate>
+                <sparkle:belowVersion>8</sparkle:belowVersion>
+            </sparkle:informationalUpdate>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.0/SelectWrite-1.0.0.zip" length="5778278" type="application/octet-stream" sparkle:edSignature="Enz1vqgGXxmffVhs2T2irMtNv21F2qOsYTu48FgqzCOHUnG6FJdQ2chPIyDwk8B1wrhkKn9RaNIVhDiU0FgzCw=="></enclosure>
+        </item>
         <item>
             <title>0.4.8</title>
             <pubDate>Sun, 29 Nov 2026 01:12:34 +0800</pubDate>
@@ -12,12 +24,12 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.4.8</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.8/SelectionTranslator-0.4.8.md</sparkle:releaseNotesLink>
-            <link>https://github.com/Meteorkid/SelectionTranslator/releases/tag/v0.4.8</link>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.8/SelectionTranslator-0.4.8.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v0.4.8</link>
             <sparkle:informationalUpdate>
                 <sparkle:belowVersion>8</sparkle:belowVersion>
             </sparkle:informationalUpdate>
-            <enclosure url="https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.8/SelectionTranslator-0.4.8.zip" length="5143674" type="application/octet-stream" sparkle:edSignature="t4iqs72X4UnOsByMvAr0Va3Lb7uW8zR1eM2H4OzKukRZ96CG4d9xf1KKm8tnZpSYfXtyhoj1y3pXOLcoqpDCCg=="/>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.8/SelectionTranslator-0.4.8.zip" length="5143674" type="application/octet-stream" sparkle:edSignature="t4iqs72X4UnOsByMvAr0Va3Lb7uW8zR1eM2H4OzKukRZ96CG4d9xf1KKm8tnZpSYfXtyhoj1y3pXOLcoqpDCCg=="></enclosure>
         </item>
         <item>
             <title>0.4.7</title>
@@ -26,12 +38,12 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.4.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.7/SelectionTranslator-0.4.7.md</sparkle:releaseNotesLink>
-            <link>https://github.com/Meteorkid/SelectionTranslator/releases/tag/v0.4.7</link>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.7/SelectionTranslator-0.4.7.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v0.4.7</link>
             <sparkle:informationalUpdate>
                 <sparkle:belowVersion>8</sparkle:belowVersion>
             </sparkle:informationalUpdate>
-            <enclosure url="https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.7/SelectionTranslator-0.4.7.zip" length="5140089" type="application/octet-stream" sparkle:edSignature="N2ZkKmY685ZQ5Or9fz48dax9dCoIRT/4Ni26Oa8ZAN/jsmTWv8XC0NaBkaNqZJM8/jw5TjYu7Wep3AQXEoM7Bg=="/>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.7/SelectionTranslator-0.4.7.zip" length="5140089" type="application/octet-stream" sparkle:edSignature="N2ZkKmY685ZQ5Or9fz48dax9dCoIRT/4Ni26Oa8ZAN/jsmTWv8XC0NaBkaNqZJM8/jw5TjYu7Wep3AQXEoM7Bg=="></enclosure>
         </item>
         <item>
             <title>0.4.6</title>
@@ -40,12 +52,12 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.4.6</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.6/SelectionTranslator-0.4.6.md</sparkle:releaseNotesLink>
-            <link>https://github.com/Meteorkid/SelectionTranslator/releases/tag/v0.4.6</link>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.6/SelectionTranslator-0.4.6.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v0.4.6</link>
             <sparkle:informationalUpdate>
                 <sparkle:belowVersion>8</sparkle:belowVersion>
             </sparkle:informationalUpdate>
-            <enclosure url="https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.6/SelectionTranslator-0.4.6.zip" length="5125395" type="application/octet-stream" sparkle:edSignature="/jxX0O+mj6Z958l5Iz6wN9LFb38P0TkRsX0f+kW29X78mfP/X+mplNhha81IiXszvhJ03tMvs9X09VrwuXBoBA=="/>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.6/SelectionTranslator-0.4.6.zip" length="5125395" type="application/octet-stream" sparkle:edSignature="/jxX0O+mj6Z958l5Iz6wN9LFb38P0TkRsX0f+kW29X78mfP/X+mplNhha81IiXszvhJ03tMvs9X09VrwuXBoBA=="></enclosure>
         </item>
         <item>
             <title>0.4.5</title>
@@ -54,12 +66,12 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.4.5</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.5/SelectionTranslator-0.4.5.md</sparkle:releaseNotesLink>
-            <link>https://github.com/Meteorkid/SelectionTranslator/releases/tag/v0.4.5</link>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.5/SelectionTranslator-0.4.5.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v0.4.5</link>
             <sparkle:informationalUpdate>
                 <sparkle:belowVersion>8</sparkle:belowVersion>
             </sparkle:informationalUpdate>
-            <enclosure url="https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.5/SelectionTranslator-0.4.5.zip" length="5126275" type="application/octet-stream" sparkle:edSignature="80uoiNUKKHxQHCy3V5P7dMmvdMMQEbt1TDbMBUpn3hgGjpQDZBeSeFFI92bBw9rhr9mCNwn8mZbUdzL1QJpvBg=="/>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.5/SelectionTranslator-0.4.5.zip" length="5126275" type="application/octet-stream" sparkle:edSignature="80uoiNUKKHxQHCy3V5P7dMmvdMMQEbt1TDbMBUpn3hgGjpQDZBeSeFFI92bBw9rhr9mCNwn8mZbUdzL1QJpvBg=="></enclosure>
         </item>
         <item>
             <title>0.4.4</title>
@@ -68,16 +80,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:shortVersionString>0.4.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.4/SelectionTranslator-0.4.4.md</sparkle:releaseNotesLink>
-            <link>https://github.com/Meteorkid/SelectionTranslator/releases/tag/v0.4.4</link>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.4/SelectionTranslator-0.4.4.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v0.4.4</link>
             <sparkle:informationalUpdate>
                 <sparkle:belowVersion>8</sparkle:belowVersion>
             </sparkle:informationalUpdate>
-            <enclosure url="https://github.com/Meteorkid/SelectionTranslator/releases/download/v0.4.4/SelectionTranslator-0.4.4.zip" length="4113163" type="application/octet-stream" sparkle:edSignature="zTZQacYiUBXYNKSROvOPzTG3t7KMvgVhvWEjX6R9cfbfbkafpKYAI5XuuRUjwdF8IMXwMs+AOy8IKf6rmaUpAg=="/>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v0.4.4/SelectionTranslator-0.4.4.zip" length="4113163" type="application/octet-stream" sparkle:edSignature="zTZQacYiUBXYNKSROvOPzTG3t7KMvgVhvWEjX6R9cfbfbkafpKYAI5XuuRUjwdF8IMXwMs+AOy8IKf6rmaUpAg=="></enclosure>
         </item>
     </channel>
-</rss>
-<!-- sparkle-signatures:
-edSignature: 70Irjca/Lf5d6jbnY1Y6Tz0fbnxZiT9npQt0MFNCf4p7n92I+BhbfbKJsMemUNyZAqSircXzlsteht7CHQZZAg==
-length: 6012
+</rss><!-- sparkle-signatures:
+edSignature: /o0RxgRsD2K9vu0HP9u7cTfBmb7rWUtUt/bG1TWCGnOa5bgyqgSOxBHXF0285ZF4b40H+UXzpjP2aBBuQcS2Ag==
+length: 7021
 -->

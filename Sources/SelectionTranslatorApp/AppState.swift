@@ -16,7 +16,15 @@ final class AppState: ObservableObject {
     private let libraryWindowController = LibraryWindowController()
     private let hotKeyManager = HotKeyManager()
     private let mouseSelectionMonitor = MouseSelectionMonitor()
+    private let hoverWordMonitor = HoverWordMonitor()
     private let selectionIconController = SelectionIconController()
+    private let writing = WritingSettings.shared
+    private let writingPanel = WritingPanel()
+    private let codexWindow = CodexTaskWindow()
+    private let completion = CompletionMonitor()
+    private var writingSink: AnyCancellable?
+    private var writingEndpointSink: AnyCancellable?
+    private let doubleControlMonitor = DoubleControlMonitor()
     private let onboardingController = OnboardingWindowController()
 
     private var captureTask: Task<Void, Never>?
@@ -24,7 +32,6 @@ final class AppState: ObservableObject {
     private var settingsSink: AnyCancellable?
     private var accountSink: AnyCancellable?
     private var activationObserver: NSObjectProtocol?
-    private var hasShownPermissionHelp = false
     private var externalURLGate = ExternalURLGate()
 
     init() {
@@ -59,30 +66,55 @@ final class AppState: ObservableObject {
         hotKeyManager.register(settingsStore.settings.hotkeys)
 
         mouseSelectionMonitor.onMouseDown = { [weak self] event in
+            // A click between two Control taps means the user is not doing
+            // the keyboard gesture; do not let the first tap stay armed.
+            self?.doubleControlMonitor.reset()
+            self?.hoverWordMonitor.cancel()
             self?.selectionIconController.hideIfClickOutside(event)
         }
+        doubleControlMonitor.onTrigger = { [weak self] in
+            // Triggered by a keyboard gesture, so a missing selection should
+            // be a silent no-op rather than an error panel.
+            self?.translateSelection(showError: false)
+        }
         mouseSelectionMonitor.onSelection = { [weak self] capture, point in
-            guard let self else { return }
-            guard !self.settingsStore.settings.isAppExcluded(capture.bundleID) else {
-                self.selectionIconController.hide()
-                return
-            }
-
-            if self.settingsStore.settings.autoTranslateOnSelection {
-                self.translate(capture)
-                return
-            }
-
-            self.selectionIconController.show(
-                capture: capture,
-                near: point,
-                hoverToTranslate: self.settingsStore.settings.mouseHoverTranslate,
-                onActivate: { [weak self] captured in
-                    self?.translate(captured)
-                }
-            )
+            self?.presentSelection(capture, near: point, honorAutoTranslate: true)
+        }
+        hoverWordMonitor.isPointBlocked = { [weak self] point in
+            self?.selectionIconController.contains(point) == true
+        }
+        hoverWordMonitor.onMouseDown = { [weak self] in
+            self?.selectionIconController.hide()
+        }
+        hoverWordMonitor.onWord = { [weak self] capture, point in
+            // A hover lookup is already an explicit gesture. Keep the icon as
+            // the confirmation step even when selection auto-translation is on.
+            self?.presentSelection(capture, near: point, honorAutoTranslate: false)
         }
         applyMouseSelectionSettings(settingsStore.settings)
+        completion.canSuggest = { [weak self] id in
+            guard let self, !self.writingPanel.isVisible else { return false }
+            return self.writing.options.canComplete(in: id, settings: self.settingsStore.settings)
+        }
+        completion.suggest = { [weak self] prefix in
+            guard let self, let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+                  self.completion.canSuggest(id) else { return nil }
+            return try? await WritingEngine.generate(
+                action: nil, text: prefix, project: self.writing.summary, settings: self.settingsStore.settings
+            )
+        }
+        refreshCompletion()
+        // Consent to include the project belongs to the selected model.
+        writingEndpointSink = settingsStore.$settings
+            .removeDuplicates { $0.apiBaseURL == $1.apiBaseURL && $0.model == $1.model }
+            .dropFirst()
+            .sink { [weak self] _ in self?.writing.includeProject = false }
+
+        writingSink = writing.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.selectionIconController.hide()
+            self?.writingPanel.hide()
+            self?.refreshCompletion()
+        }
 
         // A translation panel belongs to the account that opened it. If the
         // user switches accounts elsewhere, hide it rather than letting an
@@ -93,6 +125,9 @@ final class AppState: ObservableObject {
             .sink { [weak self] _ in
                 self?.panelController.hide()
                 self?.selectionIconController.hide()
+                self?.writingPanel.hide()
+                self?.codexWindow.close()
+                self?.writing.clearProject()
             }
 
         settingsSink = settingsStore.$settings
@@ -102,6 +137,9 @@ final class AppState: ObservableObject {
                 guard let self else { return }
                 self.hotKeyManager.register(settings.hotkeys)
                 self.applyMouseSelectionSettings(settings)
+                self.writingPanel.hide()
+                self.selectionIconController.hide()
+                self.refreshCompletion()
             }
 
         // A user may grant Accessibility in System Settings while the app is
@@ -114,29 +152,108 @@ final class AppState: ObservableObject {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.applyMouseSelectionSettings(self.settingsStore.settings)
+                PermissionAssistant.shared.refresh()
+                self.applyPermissionChanges()
             }
         }
     }
 
+    func applyPermissionChanges() {
+        applyMouseSelectionSettings(settingsStore.settings)
+        refreshCompletion()
+    }
+
+    private func refreshCompletion() {
+        let options = writing.options
+        completion.configure(enabled: options.canComplete(in: options.allowedAppID, settings: settingsStore.settings)
+            && Permissions.isAccessibilityTrusted(prompt: false))
+    }
+
+    private func presentSelection(
+        _ capture: CaptureResult,
+        near point: NSPoint,
+        honorAutoTranslate: Bool
+    ) {
+        guard !settingsStore.settings.isAppExcluded(capture.bundleID) else {
+            selectionIconController.hide()
+            return
+        }
+
+        let actions = honorAutoTranslate ? writing.options.menu : []
+        if actions.isEmpty, honorAutoTranslate, settingsStore.settings.autoTranslateOnSelection {
+            translate(capture)
+            return
+        }
+
+        // Pin the original editor before the action bar appears. A repeated
+        // phrase in a second text field must not become the replacement target.
+        let original = actions.isEmpty ? nil : ExternalText.matching(capture)
+        selectionIconController.show(
+            capture: capture,
+            near: point,
+            anchor: capture.selectionBounds,
+            hoverToTranslate: settingsStore.settings.mouseHoverTranslate,
+            actions: actions,
+            onWriting: { [weak self] action in
+                guard let self, self.writing.options.menu.contains(action),
+                      !self.settingsStore.settings.isAppExcluded(capture.bundleID) else { return }
+                self.panelController.hide()
+                self.writingPanel.show(
+                    action: action, capture: capture, original: original, project: self.writing.project,
+                    summary: action.projectForModel(self.writing.summary), settings: self.settingsStore.settings
+                ) { [weak self] request in
+                    self?.openCodexTask(request)
+                }
+            },
+            onActivate: { [weak self] captured in
+                self?.translate(captured)
+            }
+        )
+    }
+
     private func applyMouseSelectionSettings(_ settings: AppSettings) {
         mouseSelectionMonitor.maxContextLength = settings.contextLength
-        if settings.enableMouseSelection {
+        hoverWordMonitor.maxContextLength = settings.contextLength
+
+        // Starting the app never asks macOS for privileges. A user can grant
+        // them later via the permission guide or the selection help panel.
+        let trusted = Permissions.isAccessibilityTrusted(prompt: false)
+        if trusted && settings.enableMouseSelection {
             mouseSelectionMonitor.start()
+            if settings.enableDoubleControlTranslate {
+                doubleControlMonitor.start()
+            } else {
+                doubleControlMonitor.stop()
+            }
         } else {
             mouseSelectionMonitor.stop()
+            doubleControlMonitor.stop()
+        }
+
+        // Hover lookup is intentionally independent from mouse selection:
+        // holding Control over a word should still work when the user has
+        // turned off the selection icon after dragging.
+        if trusted && settings.enableHoverWordCapture {
+            hoverWordMonitor.start()
+        } else {
+            hoverWordMonitor.stop()
+        }
+
+        if !settings.enableMouseSelection && !settings.enableHoverWordCapture {
             selectionIconController.hide()
         }
     }
 
     // MARK: - Selection mode (needs Accessibility)
 
-    func translateSelection() {
+    func translateSelection(showError: Bool = true) {
         log.info("translateSelection triggered")
 
         guard Permissions.isAccessibilityTrusted(prompt: false) else {
             log.info("accessibility not granted; showing help panel")
-            showPermissionHelpOnce()
+            if showError {
+                showPermissionHelp()
+            }
             return
         }
 
@@ -148,9 +265,11 @@ final class AppState: ObservableObject {
                 useClipboardFallback: self.settingsStore.settings.useClipboardFallback
             ) else {
                 guard !Task.isCancelled else { return }
-                self.panelController.showError(
-                    "没有取到选中文字。请在 Safari、Preview、Word、VS Code 等应用里选中一段英文，再按 \(self.settingsStore.settings.hotkeys.selection.display)。"
-                )
+                if showError {
+                    self.panelController.showError(
+                        "没有取到选中文字。请在 Safari、Preview、Word、VS Code 等应用里选中一段英文，再按 \(self.settingsStore.settings.hotkeys.selection.display)。"
+                    )
+                }
                 return
             }
             guard !Task.isCancelled else { return }
@@ -158,16 +277,11 @@ final class AppState: ObservableObject {
         }
     }
 
-    private func showPermissionHelpOnce() {
-        if hasShownPermissionHelp {
-            NSSound.beep()
-            return
-        }
-        hasShownPermissionHelp = true
-
+    private func showPermissionHelp() {
         panelController.showPermissionHelp(
-            onOpenSettings: {
-                Permissions.openAccessibilitySettings()
+            onOpenSettings: { [weak self] in
+                self?.panelController.hide()
+                PermissionAssistant.shared.open(.accessibility)
             },
             onUseClipboard: { [weak self] in
                 self?.translateClipboard()
@@ -335,15 +449,16 @@ final class AppState: ObservableObject {
         let forcedForQA = ProcessInfo.processInfo.environment["ST_FORCE_ONBOARDING"] == "1"
         guard force || forcedForQA || OnboardingState.shouldShow() else { return false }
 
+        OnboardingState.beginIfNeeded()
         onboardingController.show(
-            appearance: settingsStore.settings.appearance,
+            store: settingsStore,
             onOpenPrivacy: {
                 SupportLinks.openPrivacy()
             },
             onComplete: { [weak self] in
                 guard let self else { return }
                 OnboardingState.markCompleted()
-                self.applyMouseSelectionSettings(self.settingsStore.settings)
+                self.applyPermissionChanges()
                 self.startUpdater()
             }
         )
@@ -351,6 +466,12 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - Input / library
+
+    func openCodexTask(_ request: String? = nil) {
+        selectionIconController.hide()
+        writingPanel.hide()
+        codexWindow.show(request: request, store: settingsStore, writing: writing)
+    }
 
     func openInput() {
         inputWindowController.show(
@@ -394,10 +515,11 @@ final class AppState: ObservableObject {
     private func ensureScreenCapturePermission() -> Bool {
         guard !Permissions.hasScreenRecordingPermission() else { return true }
         panelController.showError(
-            "截图 OCR 需要屏幕录制权限。打开系统设置，在“隐私与安全性 → 屏幕录制”里勾选“划词翻译”，然后重启 App。已有文字仍可用 ⌥V 剪贴板翻译。",
-            actionTitle: "打开系统设置",
-            onAction: {
-                Permissions.openScreenRecordingSettings()
+            "截图 OCR 需要屏幕录制权限。打开设置后，将置顶小窗里的应用拖入列表并打开开关。也可以先用剪贴板翻译。",
+            actionTitle: "打开屏幕录制设置",
+            onAction: { [weak self] in
+                self?.panelController.hide()
+                PermissionAssistant.shared.open(.screenRecording)
             }
         )
         return false
@@ -476,6 +598,11 @@ final class AppState: ObservableObject {
     // MARK: - Shared translation path
 
     func translate(_ capture: CaptureResult) {
+        writingPanel.hide()
+        // A keyboard gesture or global hot key may leave the floating icon
+        // behind; only one translation surface should remain visible.
+        hoverWordMonitor.cancel()
+        selectionIconController.hide()
         let settings = settingsStore.settings
         guard !settings.isAppExcluded(capture.bundleID) else {
             panelController.showError("已在设置里排除「\(capture.appName)」，不会在这个 App 里取词。")

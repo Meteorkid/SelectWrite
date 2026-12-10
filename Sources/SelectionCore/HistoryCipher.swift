@@ -23,19 +23,46 @@ enum HistoryCipherError: LocalizedError {
 struct HistoryCipher {
     static let prefix = "enc:v1:"
     private let key: SymmetricKey?
+    /// Separate subkey for the encrypted search index. Deriving it with HKDF
+    /// keeps the AES-GCM key and the HMAC key independent even though both
+    /// originate from the same Keychain secret.
+    private let searchKey: SymmetricKey?
 
     private init(resolvedKey: SymmetricKey?) {
         key = resolvedKey
+        searchKey = resolvedKey.map { Self.deriveSearchKey(from: $0) }
     }
 
     static var unavailable: HistoryCipher { HistoryCipher(resolvedKey: nil) }
 
     init(keyOverride: Data? = nil) {
         if let keyOverride, keyOverride.count == 32 {
-            key = SymmetricKey(data: keyOverride)
+            let resolved = SymmetricKey(data: keyOverride)
+            key = resolved
+            searchKey = Self.deriveSearchKey(from: resolved)
             return
         }
-        key = Self.loadOrCreateKey()
+        let resolved = Self.loadOrCreateKey()
+        key = resolved
+        searchKey = resolved.map { Self.deriveSearchKey(from: $0) }
+    }
+
+    private static func deriveSearchKey(from key: SymmetricKey) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: key,
+            salt: Data(),
+            info: Data("SelectionTranslator.history.search.v1".utf8),
+            outputByteCount: 32
+        )
+    }
+
+    /// HMAC digest used by the blind search index. The index stores only
+    /// Bloom-filter bits derived from this digest, never the source text.
+    func blindIndexDigest(for gram: String) -> Data? {
+        guard let searchKey else { return nil }
+        var message = Data("st-search-v1:".utf8)
+        message.append(contentsOf: gram.utf8)
+        return Data(HMAC<SHA256>.authenticationCode(for: message, using: searchKey))
     }
 
     var isAvailable: Bool { key != nil }

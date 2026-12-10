@@ -15,17 +15,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Mark the process as user-visible before AppKit's automatic-termination
-        // machinery starts. A MenuBarExtra scene has no regular window during
-        // startup, and a later `disableAutomaticTermination` can arrive after
-        // AppKit has already decided to terminate the process.
-        NSApp.setActivationPolicy(.accessory)
+        // Keep the app visible in the Dock and app switcher. The menu-bar
+        // extra remains available, but a regular activation policy also gives
+        // the user a stable way to bring the app back after closing windows.
+        NSApp.setActivationPolicy(.regular)
         ProcessInfo.processInfo.disableAutomaticTermination("Menu bar translator must stay running")
+    }
+
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        // A regular app with only a MenuBarExtra scene has no main window to
+        // restore. Clicking the Dock icon should still produce a usable
+        // window instead of silently doing nothing.
+        if !flag {
+            AppState.shared?.openSettings()
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        return true
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
 
-        // Fresh installs see the three promises before Sparkle's first
+        // Fresh installs see the setup guide before Sparkle's first
         // automatic check; existing installs start the updater immediately.
         let environment = ProcessInfo.processInfo.environment
         let showingOnboarding = environment["ST_SKIP_ONBOARDING"] == "1"

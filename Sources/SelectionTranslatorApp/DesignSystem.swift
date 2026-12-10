@@ -121,63 +121,14 @@ struct STHeaderSurface: View {
 
 struct STBrandMark: View {
     var size: CGFloat = 34
-    @Environment(\.stAppearance) private var appearance
-
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-    }
 
     var body: some View {
-        ZStack {
-            shape
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.33, green: 0.62, blue: 1.0),
-                            Color(red: 0.10, green: 0.36, blue: 0.92)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-
-            if appearance == .liquidGlass {
-                shape
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.42),
-                                Color.white.opacity(0.02),
-                                Color.white.opacity(0.18)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                    .blendMode(.plusLighter)
-            }
-
-            Text("译")
-                .font(.system(size: size * 0.46, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .offset(y: -0.5)
-        }
-        .frame(width: size, height: size)
-        .overlay {
-            shape
-                .strokeBorder(
-                    Color.white.opacity(appearance == .liquidGlass ? 0.26 : 0.08),
-                    lineWidth: 0.7
-                )
-        }
-        .shadow(
-            color: appearance == .liquidGlass
-                ? Color.accentColor.opacity(0.45)
-                : Color.black.opacity(0.16),
-            radius: appearance == .liquidGlass ? 9 : 3,
-            y: appearance == .liquidGlass ? 4 : 1
-        )
-        .accessibilityLabel("划词翻译")
+        Image("SelectWrite")
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityLabel(AppVersion.product)
     }
 }
 

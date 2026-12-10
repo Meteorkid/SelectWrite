@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.0.0 — 2026-12-10
+
+**划词智写 SelectWrite · build 17**　[完整更新说明](docs/release-notes-1.0.0.md)
+
+- 从菜单栏或划词操作栏打开「Codex 任务」。本机规则把一句需求整理成可编辑的执行范围、步骤、验收条件和交付要求。可选项目目录，按需匹配最多 4 个候选文件。用户确认复制后自行提交。
+- 「AI 细化」按需发送原始需求和指令。项目摘要发送默认关闭。对于识别出的只读需求，保留只读范围并停用细化。
+- 保留划词翻译，新增阅读、写作、编程分组以及最多 4 个自定义动作。原位替换前核对应用、焦点、范围及原文。目标控件不支持写入时可复制结果。
+- Tab 补全默认关闭，限定一个目标应用和本机回环服务。按输入法提示以 Tab 或 ⌥Tab 接受，Esc 取消。
+- 首次配置分为权限、模型和试用三步。授权小窗提供应用拖放、访达定位、手动请求和重新检查。启动时不主动弹出授权请求。可检测本机 Ollama 模型，验证通过后切换配置。
+- 本次发布包含此前未单独发布的 0.4.9 改动，包括 Control 悬停取词、双击 Control 翻译、浮窗定位、登录时启动、历史搜索优化和剪贴板降级崩溃修复。权限提示以本版向导为准。
+- GitHub 仓库改用 `Meteorkid/SelectWrite`。兼容原 `SelectionTranslator.app`、应用标识、数据目录、快捷键、浏览器协议和 Sparkle 更新公钥。本版为本地 ad hoc 签名，未经 Apple 公证。
+
+## 0.4.9 — 2026-12-09
+
+版本 `0.4.9 / build 15`。新增“按住 Control 悬停取词”，并保留本周期已完成的浮窗、登录项、设置拆分与加密搜索改动。
+
+- 崩溃修复：剪贴板降级在 `Task.detached` 后台线程读取 `TISCopyCurrentKeyboardLayoutInputSource` / `TISGetInputSourceProperty`，触发 Text Input Source 的 main-queue 断言并 SIGTRAP。现在键码在主线程解析后传入降级路径，后台线程不再调用 TIS；键盘布局测试改为在主线程调用，全量测试通过。
+- 独立取词：新增 `HoverWordMonitor`，全局监听鼠标移动与修饰键；按住 Control 停留 450ms 抓取光标下的词，不依赖选区，不点击、不复制、不改变剪贴板。移动超过 3pt 或松开 Control 取消，鼠标按键按下不触发。
+- AX 取词：新增 `HoverWordCaptureService`，按 WebKit/Chromium text marker → 原生 `AXRangeForPosition` → `AXBoundsForRange` 单词布局回退三层探测；Safari、Chrome、TextEdit、Preview 实测成功，部分 Electron/PDF 控件静默跳过。
+- 误取防护：Chrome 零长度 `AXRangeForPosition`、Preview 超长无效 range 直接拒绝；所有 bounds 必须包含鼠标点；文本布局回退限制 20,000 字符、400 词、0.20 秒。
+- 图标定位：`SelectionIconController.show` 接受词框/选区矩形，优先放在文字下方，空间不足翻到上方；悬停取词与鼠标划词共用 4.5 秒自动消失和 550ms 悬停翻译。
+- 设置与权限：新增 `enableHoverWordCapture`（默认关闭，旧 JSON 兼容）；设置 → 翻译 → 翻译行为新增开关。首次启用划词/悬停取词时主动调用一次系统辅助功能授权提示，不再只做静默检查。
+- 单词边界：新增 `WordBoundary`，按 UTF-16 扩展单词，支持撇号、连字符复合词、CJK 连续文本回退；最大词长 80。
+- 测试：新增 `HoverWordTests` 4 条；全量 91 tests、0 failures，`xcodebuild analyze` 通过。
+- 浮窗定位：通过 `AXBoundsForRange` / text marker bounds 获取选区屏幕矩形，优先贴在选区上方或下方；没有 AX 边界时回退到鼠标位置。
+- 浮窗交互：按 Esc 关闭；点击浮窗外部时自动关闭，避免浮窗长期遮挡阅读区域。
+- 启动：设置 → 数据与权限新增“登录时自动启动”，用 `SMAppService.mainApp` 注册并显示系统真实状态。
+- 设置窗口：`SettingsView` 按 Tab 拆分为账户、翻译、上下文、快捷键、数据与权限五个文件，主文件从 1,649 行降到 380 行，界面与行为不变。
+- 历史搜索：新增最近 5,000 条记录的解密缓存；搜索输入在内存中过滤，不再每次按键重新解密整段历史；插入、收藏、译文更新和删除会增量维护缓存。
+- 历史搜索：新增加密盲索引 `search_bloom`。每条记录用 HKDF 派生的独立 HMAC 子钥生成 1-gram/2-gram Bloom 位图；索引前做 case/diacritic/width folding 与 NFKC，按 Unicode scalar 切 gram，避免 ZWJ emoji、兼容字符和组合记号被漏检；含组合记号的记录使用保守的 all-ones 位图。查询先按 `(created_at, id)` 分页筛候选，再只解密候选并做原文精确校验。缓存不足或未命中时不再回退到最多 100,000 条的全量解密扫描。
+- 历史搜索：旧数据按 `id` 倒序每批 128 条回填，使用短事务避免长时间占用数据库；缺失或非法 Bloom 视为“可能匹配”，保证中断回填不会漏结果；译文更新和旧数据迁移会把对应 Bloom 置空并触发重建。
+- 测试：新增 `PanelPlacementTests`、登录项状态映射、划词双击 Control 检测、历史搜索缓存和加密盲索引用例；全量 91 tests 通过，`xcodebuild analyze` 通过。
+- 窗口与 Dock：`LSUIElement` 改为 false，App 作为常规前台应用显示在 Dock 与 Cmd-Tab；保留菜单栏入口；点击 Dock 图标且没有可见窗口时自动打开设置。
+- 划词触发：新增“连按两次 Control 翻译当前选区”，参考有道桌面版的第三种划词节奏；无需把鼠标移到浮标，默认关闭，可在设置 → 翻译 → 阅读节奏开启。纯 Control 没有 Carbon 热键，使用全局修饰键监听并过滤带 Command/Option/Shift 的组合键。
+
 ## 0.4.8 — 2026-11-29
 
 修复启动自动终止；版本 `0.4.8 / build 13`。保留 0.4.7 的 OCR 多栏/表格版面。

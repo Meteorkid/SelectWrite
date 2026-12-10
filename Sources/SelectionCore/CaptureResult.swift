@@ -26,6 +26,10 @@ struct CaptureResult: Codable, Sendable {
     let windowTitle: String?
     let source: CaptureSource
     let documentContext: String
+    /// Selected text bounds in Cocoa screen coordinates, when the source app
+    /// exposes them. Used to place the translation panel next to the text
+    /// instead of next to the mouse pointer.
+    let selectionBounds: CGRect?
 
     init(
         selectedText: String,
@@ -34,7 +38,8 @@ struct CaptureResult: Codable, Sendable {
         bundleID: String?,
         windowTitle: String?,
         source: CaptureSource,
-        documentContext: String = ""
+        documentContext: String = "",
+        selectionBounds: CGRect? = nil
     ) {
         self.selectedText = selectedText
         self.context = context
@@ -43,6 +48,7 @@ struct CaptureResult: Codable, Sendable {
         self.windowTitle = windowTitle
         self.source = source
         self.documentContext = documentContext
+        self.selectionBounds = selectionBounds
     }
 
     func withSelectedText(_ text: String) -> CaptureResult {
@@ -53,7 +59,8 @@ struct CaptureResult: Codable, Sendable {
             bundleID: bundleID,
             windowTitle: windowTitle,
             source: source,
-            documentContext: documentContext
+            documentContext: documentContext,
+            selectionBounds: selectionBounds
         )
     }
 
@@ -65,7 +72,8 @@ struct CaptureResult: Codable, Sendable {
             bundleID: bundleID,
             windowTitle: windowTitle,
             source: source,
-            documentContext: documentContext
+            documentContext: documentContext,
+            selectionBounds: selectionBounds
         )
     }
 
@@ -77,7 +85,8 @@ struct CaptureResult: Codable, Sendable {
             bundleID: bundleID,
             windowTitle: windowTitle,
             source: source,
-            documentContext: text
+            documentContext: text,
+            selectionBounds: selectionBounds
         )
     }
 }

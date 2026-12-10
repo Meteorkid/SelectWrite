@@ -7,6 +7,7 @@ final class TranslationPanelController {
     private let log = Logger(subsystem: "com.meteor.SelectionTranslator", category: "panel")
     private var panel: TranslationPanel?
     private var model: TranslationViewModel?
+    private var dismissMonitors: [Any] = []
 
     /// AppState owns the settings store; the panel is created outside SwiftUI,
     /// so it asks for the current appearance each time a panel is shown.
@@ -32,11 +33,13 @@ final class TranslationPanelController {
         )
         .stAppearance(appearance)
         let panel = makePanel(rootView: view, width: 480, height: 420)
+        panel.onCancel = { [weak self] in self?.hide() }
         self.panel = panel
         self.model = viewModel
 
-        position(panel)
+        position(panel, anchor: capture.selectionBounds)
         panel.orderFrontRegardless()
+        installDismissMonitors(for: panel)
         log.info("translation panel shown")
         viewModel.start(
             capture: capture,
@@ -65,10 +68,12 @@ final class TranslationPanelController {
         )
         .stAppearance(appearanceProvider())
         let panel = makePanel(rootView: view, width: 480, height: actionTitle == nil ? 190 : 240)
+        panel.onCancel = { [weak self] in self?.hide() }
         self.panel = panel
 
         position(panel)
         panel.orderFrontRegardless()
+        installDismissMonitors(for: panel)
     }
 
     func showPermissionHelp(
@@ -85,13 +90,16 @@ final class TranslationPanelController {
         )
         .stAppearance(appearanceProvider())
         let panel = makePanel(rootView: view, width: 480, height: 250)
+        panel.onCancel = { [weak self] in self?.hide() }
         self.panel = panel
 
         position(panel)
         panel.orderFrontRegardless()
+        installDismissMonitors(for: panel)
     }
 
     func hide() {
+        removeDismissMonitors()
         model?.cancel()
         model = nil
         // `orderOut` alone leaves the borderless panel alive in AppKit's
@@ -131,16 +139,51 @@ final class TranslationPanelController {
         return panel
     }
 
-    private func position(_ panel: NSPanel) {
+    private func position(_ panel: NSPanel, anchor: CGRect? = nil) {
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
-        let size = panel.frame.size
+        let reference = anchor.map { CGPoint(x: $0.midX, y: $0.midY) } ?? mouse
+        let screen = NSScreen.screens.first {
+            NSMouseInRect(reference, $0.frame, false)
+        } ?? NSScreen.main
+        guard let visible = screen?.visibleFrame else { return }
 
-        var origin = NSPoint(x: mouse.x + 16, y: mouse.y - size.height - 16)
-        if let visible = screen?.visibleFrame {
-            origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - size.width - 8)
-            origin.y = min(max(origin.y, visible.minY + 8), visible.maxY - size.height - 8)
-        }
+        let origin = PanelPlacement.origin(
+            for: panel.frame.size,
+            anchor: anchor,
+            fallback: mouse,
+            visibleFrame: visible
+        )
         panel.setFrameOrigin(origin)
+    }
+
+    /// The panel behaves like a popover: Escape or a click outside dismisses
+    /// it. A local monitor covers clicks inside this app; the global monitor
+    /// covers clicks in other apps, which is the common case for a
+    /// non-activating floating panel.
+    private func installDismissMonitors(for panel: NSPanel) {
+        removeDismissMonitors()
+
+        let global = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] _ in
+            Task { @MainActor in self?.hide() }
+        }
+        let local = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self, weak panel] event in
+            guard let self, let panel, panel.isVisible else { return event }
+            if event.window !== panel {
+                Task { @MainActor in self.hide() }
+            }
+            return event
+        }
+        dismissMonitors = [global, local].compactMap { $0 }
+    }
+
+    private func removeDismissMonitors() {
+        for monitor in dismissMonitors {
+            NSEvent.removeMonitor(monitor)
+        }
+        dismissMonitors.removeAll()
     }
 }

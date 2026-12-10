@@ -83,7 +83,7 @@ function showButton() {
   const button = document.createElement("button");
   button.className = "selectiontranslator-fab";
   button.type = "button";
-  button.title = "用 SelectionTranslator 翻译";
+  button.title = "用 SelectWrite 翻译";
   button.textContent = "译";
   button.addEventListener("mousedown", (event) => event.preventDefault());
   button.addEventListener("click", (event) => {

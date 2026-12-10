@@ -448,6 +448,344 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(all.count, 305)
     }
 
+    func testSearchCacheTracksInsertFavoriteAndDelete() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistorySearchCacheTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = HistoryStore(
+            databaseURL: directory.appendingPathComponent("history.sqlite3"),
+            encryptionKey: Data(repeating: 0x3D, count: 32)
+        )
+        let accountID = UUID()
+
+        func record(_ source: String, _ translation: String, at timestamp: TimeInterval) -> QueryRecord {
+            QueryRecord(
+                accountID: accountID,
+                createdAt: Date(timeIntervalSince1970: timestamp),
+                sourceText: source,
+                translatedText: translation,
+                context: "context",
+                appName: "Tests",
+                sourceKind: "accessibility",
+                engine: "model",
+                targetLanguage: "简体中文"
+            )
+        }
+
+        let firstID = try await store.insert(record("alpha needle", "甲", at: 100))
+        _ = try await store.insert(record("beta", "乙", at: 200))
+        var found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(found.map(\.sourceText), ["alpha needle"])
+
+        // The cache must see a newer row without a full rebuild.
+        let newestID = try await store.insert(record("second needle", "丙", at: 300))
+        found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(found.map(\.sourceText), ["second needle", "alpha needle"])
+
+        // Favorite and translation updates are reflected in later searches.
+        try await store.setFavorite(id: firstID, isFavorite: true)
+        let favorites = try await store.records(
+            accountID: accountID,
+            search: "needle",
+            favoritesOnly: true
+        )
+        XCTAssertEqual(favorites.map(\.sourceText), ["alpha needle"])
+
+        try await store.updateTranslation(id: newestID, translatedText: "含 needle 的译文", engine: "model")
+        found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(found.count, 2)
+
+        try await store.delete(id: newestID)
+        found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(found.map(\.sourceText), ["alpha needle"])
+
+        try await store.delete(id: firstID)
+        found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertTrue(found.isEmpty)
+    }
+
+    func testSearchCacheFallsBackToBlindIndex() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistoryBlindFallbackTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = HistoryStore(
+            databaseURL: directory.appendingPathComponent("history.sqlite3"),
+            encryptionKey: Data(repeating: 0x4F, count: 32),
+            searchCacheLimit: 1
+        )
+        let accountID = UUID()
+
+        _ = try await store.insert(
+            QueryRecord(
+                accountID: accountID,
+                createdAt: Date(timeIntervalSince1970: 100),
+                sourceText: "old needle",
+                translatedText: "旧",
+                context: "",
+                appName: "Tests",
+                sourceKind: "accessibility",
+                engine: "model",
+                targetLanguage: "简体中文"
+            )
+        )
+        _ = try await store.insert(
+            QueryRecord(
+                accountID: accountID,
+                createdAt: Date(timeIntervalSince1970: 200),
+                sourceText: "new record",
+                translatedText: "新",
+                context: "",
+                appName: "Tests",
+                sourceKind: "accessibility",
+                engine: "model",
+                targetLanguage: "简体中文"
+            )
+        )
+
+        let found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(found.map(\.sourceText), ["old needle"])
+    }
+
+    func testBlindIndexSearchWithoutCache() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistoryBlindIndexTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let databaseURL = directory.appendingPathComponent("history.sqlite3")
+        let store = HistoryStore(
+            databaseURL: databaseURL,
+            encryptionKey: Data(repeating: 0x5E, count: 32),
+            searchCacheLimit: 0
+        )
+        let accountID = UUID()
+
+        func record(
+            _ source: String,
+            _ translation: String,
+            context: String = "",
+            app: String = "Notes",
+            at timestamp: TimeInterval
+        ) -> QueryRecord {
+            QueryRecord(
+                accountID: accountID,
+                createdAt: Date(timeIntervalSince1970: timestamp),
+                sourceText: source,
+                translatedText: translation,
+                context: context,
+                appName: app,
+                sourceKind: "accessibility",
+                engine: "model",
+                targetLanguage: "简体中文"
+            )
+        }
+
+        _ = try await store.insert(record("Café needle", "甲", at: 100))
+        let secondID = try await store.insert(record("beta", "第二个 needle", at: 200))
+        _ = try await store.insert(record("gamma", "丙", context: "河岸 needle", at: 300))
+        _ = try await store.insert(record("delta", "丁", app: "NeedleApp", at: 400))
+        _ = try await store.insert(record("😀 needle", "戊", at: 500))
+        _ = try await store.insert(record("👨‍👩‍👧‍👦 family", "己", at: 600))
+        _ = try await store.insert(record("ﬁle", "庚", at: 700))
+        _ = try await store.insert(record("हिन्दी", "辛", at: 800))
+        _ = try await store.insert(record("①", "壬", at: 900))
+        _ = try await store.insert(record("가", "癸", at: 1000))
+        _ = try await store.insert(record("क", "子", at: 1100))
+
+        var found = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(
+            found.map(\.sourceText),
+            ["😀 needle", "delta", "gamma", "beta", "Café needle"]
+        )
+        found = try await store.records(accountID: accountID, search: "CAFÉ")
+        XCTAssertEqual(found.map(\.sourceText), ["Café needle"])
+        found = try await store.records(accountID: accountID, search: "甲")
+        XCTAssertEqual(found.map(\.sourceText), ["Café needle"])
+        found = try await store.records(accountID: accountID, search: "河岸")
+        XCTAssertEqual(found.map(\.sourceText), ["gamma"])
+        found = try await store.records(accountID: accountID, search: "😀")
+        XCTAssertEqual(found.map(\.sourceText), ["😀 needle"])
+        found = try await store.records(accountID: accountID, search: "👨")
+        XCTAssertEqual(found.map(\.sourceText), ["👨‍👩‍👧‍👦 family"])
+        found = try await store.records(accountID: accountID, search: "👨‍👩")
+        XCTAssertEqual(found.map(\.sourceText), ["👨‍👩‍👧‍👦 family"])
+        found = try await store.records(accountID: accountID, search: "file")
+        XCTAssertEqual(found.map(\.sourceText), ["ﬁle"])
+        found = try await store.records(accountID: accountID, search: "हिंदी")
+        XCTAssertEqual(found.map(\.sourceText), ["हिन्दी"])
+        found = try await store.records(accountID: accountID, search: "1")
+        XCTAssertEqual(found.map(\.sourceText), ["①"])
+        found = try await store.records(accountID: accountID, search: "가")
+        XCTAssertEqual(found.map(\.sourceText), ["가"])
+        found = try await store.records(accountID: accountID, search: "क़")
+        XCTAssertEqual(found.map(\.sourceText), ["क"])
+        found = try await store.records(accountID: accountID, search: "missing")
+        XCTAssertTrue(found.isEmpty)
+
+        try await store.setFavorite(id: secondID, isFavorite: true)
+        found = try await store.records(
+            accountID: accountID,
+            search: "needle",
+            favoritesOnly: true
+        )
+        XCTAssertEqual(found.map(\.sourceText), ["beta"])
+
+        XCTAssertEqual(try rawBloomCount(at: databaseURL), 11)
+    }
+
+    func testBlindIndexBackfillsLegacyRows() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistoryBlindLegacyTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let databaseURL = directory.appendingPathComponent("history.sqlite3")
+        let accountID = UUID()
+
+        let oldSchema = """
+        CREATE TABLE queries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            source_text TEXT NOT NULL,
+            translated_text TEXT NOT NULL,
+            context TEXT NOT NULL DEFAULT '',
+            app_name TEXT NOT NULL DEFAULT '',
+            bundle_id TEXT NOT NULL DEFAULT '',
+            source_kind TEXT NOT NULL DEFAULT '',
+            engine TEXT NOT NULL DEFAULT '',
+            target_language TEXT NOT NULL DEFAULT '',
+            is_favorite INTEGER NOT NULL DEFAULT 0
+        );
+        INSERT INTO queries
+        (account_id, created_at, source_text, translated_text, context, app_name, bundle_id,
+         source_kind, engine, target_language, is_favorite)
+        VALUES ('\(accountID.uuidString)', 1000, 'legacy secret', '旧译文', '旧上下文',
+                'Notes', 'com.apple.Notes', 'accessibility', 'model', '简体中文', 0);
+        """
+        try execute(oldSchema, at: databaseURL)
+
+        let store = HistoryStore(
+            databaseURL: databaseURL,
+            encryptionKey: Data(repeating: 0x6F, count: 32),
+            searchCacheLimit: 0
+        )
+        let found = try await store.records(accountID: accountID, search: "legacy")
+        XCTAssertEqual(found.map(\.sourceText), ["legacy secret"])
+        let translationMatches = try await store.records(accountID: accountID, search: "旧")
+        XCTAssertEqual(translationMatches.count, 1)
+        XCTAssertEqual(try rawBloomCount(at: databaseURL), 1)
+
+        let storedSource = try rawColumn("source_text", at: databaseURL)
+        XCTAssertTrue(storedSource.hasPrefix(HistoryCipher.prefix))
+    }
+
+    func testTranslationUpdateInvalidatesBlindIndex() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistoryBlindUpdateTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let databaseURL = directory.appendingPathComponent("history.sqlite3")
+        let store = HistoryStore(
+            databaseURL: databaseURL,
+            encryptionKey: Data(repeating: 0x7A, count: 32),
+            searchCacheLimit: 0
+        )
+        let accountID = UUID()
+        let id = try await store.insert(
+            QueryRecord(
+                accountID: accountID,
+                sourceText: "source",
+                translatedText: "old translation",
+                context: "",
+                appName: "Tests",
+                sourceKind: "accessibility",
+                engine: "model",
+                targetLanguage: "简体中文"
+            )
+        )
+
+        let beforeUpdate = try await store.records(accountID: accountID, search: "old")
+        XCTAssertEqual(beforeUpdate.count, 1)
+        try await store.updateTranslation(
+            id: id,
+            translatedText: "brand new needle",
+            engine: "model"
+        )
+        let afterUpdate = try await store.records(accountID: accountID, search: "old")
+        XCTAssertTrue(afterUpdate.isEmpty)
+        let newMatches = try await store.records(accountID: accountID, search: "needle")
+        XCTAssertEqual(newMatches.count, 1)
+    }
+
+    func testBlindIndexPaginatesPastFirstPage() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistoryBlindPageTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = HistoryStore(
+            databaseURL: directory.appendingPathComponent("history.sqlite3"),
+            encryptionKey: Data(repeating: 0x8B, count: 32),
+            searchCacheLimit: 0
+        )
+        let accountID = UUID()
+
+        _ = try await store.insert(
+            QueryRecord(
+                accountID: accountID,
+                createdAt: Date(timeIntervalSince1970: 0),
+                sourceText: "ancient needle",
+                translatedText: "最旧",
+                context: "",
+                appName: "Bulk",
+                sourceKind: "accessibility",
+                engine: "model",
+                targetLanguage: "简体中文"
+            )
+        )
+        for index in 1...260 {
+            _ = try await store.insert(
+                QueryRecord(
+                    accountID: accountID,
+                    createdAt: Date(timeIntervalSince1970: TimeInterval(index)),
+                    sourceText: "filler \(index)",
+                    translatedText: "填充",
+                    context: "",
+                    appName: "Bulk",
+                    sourceKind: "accessibility",
+                    engine: "model",
+                    targetLanguage: "简体中文"
+                )
+            )
+        }
+
+        let found = try await store.records(accountID: accountID, search: "ancient")
+        XCTAssertEqual(found.map(\.sourceText), ["ancient needle"])
+    }
+
+    private func rawBloomCount(at url: URL) throws -> Int {
+        var database: OpaquePointer?
+        guard sqlite3_open(url.path, &database) == SQLITE_OK, let database else {
+            throw HistoryStoreError.databaseUnavailable
+        }
+        defer { sqlite3_close(database) }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(
+            database,
+            "SELECT COUNT(*) FROM queries WHERE search_bloom IS NOT NULL;",
+            -1,
+            &statement,
+            nil
+        ) == SQLITE_OK, let statement else {
+            throw HistoryStoreError.sqlite(String(cString: sqlite3_errmsg(database)))
+        }
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_step(statement) == SQLITE_ROW else {
+            throw HistoryStoreError.sqlite(String(cString: sqlite3_errmsg(database)))
+        }
+        return Int(sqlite3_column_int(statement, 0))
+    }
+
     private func rawColumn(_ column: String, at url: URL) throws -> String {
         var database: OpaquePointer?
         guard sqlite3_open(url.path, &database) == SQLITE_OK, let database else {

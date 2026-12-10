@@ -191,6 +191,64 @@ enum AX {
         return range
     }
 
+    /// Returns the on-screen rect of a text range when the app supports
+    /// `AXBoundsForRange`. This is what lets a keyboard-triggered panel appear
+    /// beside the selected sentence instead of beside the mouse.
+    static func bounds(for range: CFRange, in element: AXUIElement) -> CGRect? {
+        guard range.length > 0 else { return nil }
+        AXUIElementSetMessagingTimeout(element, messagingTimeout)
+        var mutableRange = range
+        guard let axRange = AXValueCreate(.cfRange, &mutableRange) else {
+            return nil
+        }
+        var value: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            element,
+            kAXBoundsForRangeParameterizedAttribute as CFString,
+            axRange,
+            &value
+        ) == .success, let value else {
+            return nil
+        }
+        return rect(from: value)
+    }
+
+    /// WebKit/Chromium can expose only a text-marker range. Their bounds
+    /// attribute is the marker equivalent of `AXBoundsForRange`.
+    static func selectedTextMarkerBounds(of element: AXUIElement) -> CGRect? {
+        AXUIElementSetMessagingTimeout(element, messagingTimeout)
+        var markerRange: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(
+            element,
+            "AXSelectedTextMarkerRange" as CFString,
+            &markerRange
+        ) == .success, let markerRange else {
+            return nil
+        }
+        var value: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            element,
+            "AXBoundsForTextMarkerRange" as CFString,
+            markerRange,
+            &value
+        ) == .success, let value else {
+            return nil
+        }
+        return rect(from: value)
+    }
+
+    static func rect(from value: CFTypeRef) -> CGRect? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        let axValue = unsafeBitCast(value, to: AXValue.self)
+        var rect = CGRect.zero
+        guard AXValueGetValue(axValue, .cgRect, &rect),
+              rect.width > 0,
+              rect.height > 0 else {
+            return nil
+        }
+        return rect
+    }
+
     /// WebKit/Chromium apps may expose only `AXSelectedTextMarkerRange`.
     private static func selectedTextMarkerText(of element: AXUIElement) -> String? {
         AXUIElementSetMessagingTimeout(element, messagingTimeout)
@@ -323,4 +381,104 @@ enum AX {
         }
         return nil
     }
+    // MARK: - Position-based lookup (hover word capture)
+
+    /// Returns the AX element under an AX screen point. The caller must have
+    /// already prepared Chromium/Electron accessibility, otherwise the hit
+    /// test usually lands on a generic group with no text attributes.
+    static func element(at point: CGPoint) -> AXUIElement? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, messagingTimeout)
+        var element: AXUIElement?
+        let result = AXUIElementCopyElementAtPosition(
+            system,
+            Float(point.x),
+            Float(point.y),
+            &element
+        )
+        guard result == .success else { return nil }
+        return element
+    }
+
+    static func parent(of element: AXUIElement) -> AXUIElement? {
+        guard let parent: AXUIElement = copy(element, kAXParentAttribute, as: AXUIElement.self) else {
+            return nil
+        }
+        return parent
+    }
+
+    static func parameterizedValue(
+        of element: AXUIElement,
+        attribute: String,
+        parameter: CFTypeRef
+    ) -> CFTypeRef? {
+        AXUIElementSetMessagingTimeout(element, messagingTimeout)
+        var value: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(
+            element,
+            attribute as CFString,
+            parameter,
+            &value
+        ) == .success, let value else {
+            return nil
+        }
+        return value
+    }
+
+    static func pointValue(_ point: CGPoint) -> AXValue? {
+        var mutable = point
+        return AXValueCreate(.cgPoint, &mutable)
+    }
+
+    static func range(from value: CFTypeRef?) -> CFRange? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        let axValue = unsafeBitCast(value, to: AXValue.self)
+        var range = CFRange()
+        guard AXValueGetValue(axValue, .cfRange, &range) else { return nil }
+        return range
+    }
+
+    /// Native text views expose `AXRangeForPosition`; web areas usually do
+    /// not, and return a generic parameterized-attribute error instead.
+    static func rangeForPosition(_ element: AXUIElement, point: CGPoint) -> CFRange? {
+        guard let value = pointValue(point) else { return nil }
+        return range(from: parameterizedValue(
+            of: element,
+            attribute: kAXRangeForPositionParameterizedAttribute as String,
+            parameter: value
+        ))
+    }
+
+    static func textMarkerForPosition(_ element: AXUIElement, point: CGPoint) -> CFTypeRef? {
+        guard let value = pointValue(point) else { return nil }
+        return parameterizedValue(
+            of: element,
+            attribute: kAXTextMarkerForPositionParameterizedAttribute as String,
+            parameter: value
+        )
+    }
+
+    static func textMarkerRange(
+        _ element: AXUIElement,
+        attribute: String,
+        marker: CFTypeRef
+    ) -> CFTypeRef? {
+        parameterizedValue(of: element, attribute: attribute, parameter: marker)
+    }
+
+    static func textMarkerString(_ markerRange: CFTypeRef, in element: AXUIElement) -> String? {
+        string(for: markerRange, in: element)
+    }
+
+    static func textMarkerBounds(_ markerRange: CFTypeRef, in element: AXUIElement) -> CGRect? {
+        guard let value = parameterizedValue(
+            of: element,
+            attribute: "AXBoundsForTextMarkerRange",
+            parameter: markerRange
+        ) else {
+            return nil
+        }
+        return rect(from: value)
+    }
+
 }

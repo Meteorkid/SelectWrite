@@ -36,7 +36,7 @@ final class SettingsWindowController {
                 backing: .buffered,
                 defer: false
             )
-            window.title = "设置"
+            window.title = "\(AppVersion.product) · 设置"
             window.isReleasedWhenClosed = false
             window.contentView = hosting
             window.center()

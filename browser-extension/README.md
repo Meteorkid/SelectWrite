@@ -13,7 +13,7 @@
 3. 点「加载已解压的扩展程序」，选择本目录下的 `chrome/`。
 4. 在网页中选中文字，会出现蓝色「译」按钮；点击即可打开本机 App。
    也可以右键选择「用划词翻译翻译选中内容」，或按 `Ctrl+Shift+Y`。
-5. 第一次打开自定义 URL 时，Chrome 可能询问是否允许打开 SelectionTranslator，选择允许。
+5. 第一次打开自定义 URL 时，Chrome 可能询问是否允许打开 SelectWrite，选择允许。
 
 ## Safari
 
@@ -36,7 +36,7 @@ xcodebuild \
 ```
 
 打开生成的 `SelectionTranslator Safari.app`，在 Safari → 设置 → 扩展中勾选
-`SelectionTranslator for Safari`，并在同一页点“在每个网站上始终允许…”（否则
+`SelectWrite for Safari`，并在同一页点“在每个网站上始终允许…”（否则
 content script 不会注入页面）。刷新网页后选中文字即可看到“译”浮标。首次点击会
 询问是否允许打开 `selectiontranslator://`，选择允许即可。
 

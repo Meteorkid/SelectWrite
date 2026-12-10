@@ -9,9 +9,9 @@ final class SparkleUpdater: NSObject, SPUStandardUserDriverDelegate {
 
     private var controller: SPUStandardUpdaterController!
 
-    /// Menu-bar apps have no Dock presence; declaring gentle reminders
-    /// prevents Sparkle from treating an automatic check as a disruptive
-    /// background alert.
+    /// The app usually stays in the background even though it now has a Dock
+    /// presence; gentle reminders prevent Sparkle from treating an automatic
+    /// check as a disruptive foreground alert.
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
     private override init() {

@@ -19,6 +19,21 @@ enum SelectionHitTest {
         CGPoint(x: point.x, y: primaryScreenHeight - point.y)
     }
 
+    /// AX bounds use a top-left origin on the primary display; Cocoa screen
+    /// coordinates use a bottom-left origin. Converting the full rect (rather
+    /// than just its origin) keeps the panel anchored below the selection.
+    static func cocoaRect(
+        fromAccessibility rect: CGRect,
+        primaryScreenHeight: CGFloat
+    ) -> CGRect {
+        CGRect(
+            x: rect.minX,
+            y: primaryScreenHeight - rect.maxY,
+            width: rect.width,
+            height: rect.height
+        )
+    }
+
     static func isPoint(
         _ point: CGPoint,
         near frame: CGRect,

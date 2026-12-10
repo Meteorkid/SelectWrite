@@ -44,21 +44,23 @@ targets:
       - sdk: CoreServices.framework
       - sdk: ApplicationServices.framework
       - sdk: PDFKit.framework
+      - sdk: ServiceManagement.framework
       - sdk: libsqlite3.tbd
       - package: Sparkle
     info:
       path: Support/Info.plist
       properties:
-        CFBundleDisplayName: 划词翻译
-        CFBundleShortVersionString: "0.4.8"
-        CFBundleVersion: "13"
+        CFBundleDisplayName: 划词智写 SelectWrite
+        CFBundleName: SelectWrite
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "17"
         LSMinimumSystemVersion: "14.0"
-        LSUIElement: true
+        LSUIElement: false
         LSMultipleInstancesProhibited: true
         NSSupportsAutomaticTermination: false
         NSHighResolutionCapable: true
         NSHumanReadableCopyright: "Apache-2.0 · Local-first reading assistant"
-        SUFeedURL: "https://github.com/Meteorkid/SelectionTranslator/releases/latest/download/appcast.xml"
+        SUFeedURL: "https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml"
         SUPublicEDKey: "EMncmQ+lSAoFN/zZs+ntpIzQnrOJjY2iw6wYPRG1wKI="
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
@@ -74,8 +76,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.meteor.SelectionTranslator
         PRODUCT_NAME: SelectionTranslator
         SWIFT_OBJC_BRIDGING_HEADER: Sources/SelectionTranslatorApp/BridgingHeader.h
-        MARKETING_VERSION: "0.4.8"
-        CURRENT_PROJECT_VERSION: "13"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "17"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   SelectionTranslatorTests:
@@ -85,6 +87,7 @@ targets:
       - path: Tests/SelectionTranslatorTests
     dependencies:
       - target: SelectionTranslator
+      - sdk: ServiceManagement.framework
       - sdk: libsqlite3.tbd
     settings:
       base:
@@ -113,6 +116,7 @@ targets:
     platform: macOS
     sources:
       - path: Sources/SelectionCore
+      - path: Sources/SelectionTranslatorApp/HoverWordMonitor.swift
       - path: Sources/SelectionProbe
     dependencies:
       - sdk: Vision.framework

@@ -1,4 +1,5 @@
 import XCTest
+import ServiceManagement
 @testable import SelectionTranslator
 
 final class AdvancedFeatureTests: XCTestCase {
@@ -6,6 +7,8 @@ final class AdvancedFeatureTests: XCTestCase {
         var settings = AppSettings()
         settings.translationStyle = .technical
         settings.autoTranslateOnSelection = true
+        settings.enableDoubleControlTranslate = true
+        settings.enableHoverWordCapture = true
         settings.excludedBundleIDs = ["com.apple.Terminal"]
         settings.glossary = [
             GlossaryEntry(term: "RAG", translation: "检索增强生成")
@@ -16,6 +19,8 @@ final class AdvancedFeatureTests: XCTestCase {
 
         XCTAssertEqual(decoded.translationStyle, .technical)
         XCTAssertTrue(decoded.autoTranslateOnSelection)
+        XCTAssertTrue(decoded.enableDoubleControlTranslate)
+        XCTAssertTrue(decoded.enableHoverWordCapture)
         XCTAssertEqual(decoded.excludedBundleIDs, ["com.apple.Terminal"])
         XCTAssertEqual(decoded.glossary.count, 1)
         XCTAssertTrue(decoded.glossary[0].isValid)
@@ -31,6 +36,8 @@ final class AdvancedFeatureTests: XCTestCase {
         object.removeValue(forKey: "translationStyle")
         object.removeValue(forKey: "glossary")
         object.removeValue(forKey: "autoTranslateOnSelection")
+        object.removeValue(forKey: "enableDoubleControlTranslate")
+        object.removeValue(forKey: "enableHoverWordCapture")
         object.removeValue(forKey: "excludedBundleIDs")
         let legacy = try JSONSerialization.data(withJSONObject: object)
 
@@ -38,6 +45,8 @@ final class AdvancedFeatureTests: XCTestCase {
         XCTAssertEqual(decoded.translationStyle, .natural)
         XCTAssertEqual(decoded.glossary, [])
         XCTAssertFalse(decoded.autoTranslateOnSelection)
+        XCTAssertFalse(decoded.enableDoubleControlTranslate)
+        XCTAssertFalse(decoded.enableHoverWordCapture)
         XCTAssertEqual(decoded.excludedBundleIDs, [])
     }
 
@@ -423,6 +432,42 @@ final class AdvancedFeatureTests: XCTestCase {
         guard case .needsAPIKey = route else {
             return XCTFail("Expected the pipeline to wait for the API key, got \(route)")
         }
+    }
+
+    func testLaunchAtLoginPresentationMapsSystemStatuses() {
+        let enabled = LaunchAtLoginController.presentation(for: .enabled)
+        XCTAssertTrue(enabled.isEnabled)
+        XCTAssertEqual(enabled.statusText, "已启用")
+        XCTAssertNil(enabled.errorMessage)
+
+        let approval = LaunchAtLoginController.presentation(for: .requiresApproval)
+        XCTAssertFalse(approval.isEnabled)
+        XCTAssertNotNil(approval.errorMessage)
+
+        let notRegistered = LaunchAtLoginController.presentation(for: .notRegistered)
+        XCTAssertFalse(notRegistered.isEnabled)
+        XCTAssertNil(notRegistered.errorMessage)
+    }
+
+    func testDoubleControlDetectorRequiresTwoQuickBarePresses() {
+        var detector = DoubleControlTapDetector()
+        XCTAssertFalse(detector.consume(timestamp: 10.0, isControlDown: true, hasOtherModifier: false))
+        XCTAssertFalse(detector.consume(timestamp: 10.08, isControlDown: false, hasOtherModifier: false))
+        XCTAssertTrue(detector.consume(timestamp: 10.20, isControlDown: true, hasOtherModifier: false))
+        XCTAssertFalse(detector.consume(timestamp: 10.28, isControlDown: false, hasOtherModifier: false))
+
+        // The trigger resets, so a third press starts a new pair.
+        XCTAssertFalse(detector.consume(timestamp: 10.35, isControlDown: true, hasOtherModifier: false))
+    }
+
+    func testDoubleControlDetectorRejectsSlowAndModifiedPresses() {
+        var detector = DoubleControlTapDetector()
+        XCTAssertFalse(detector.consume(timestamp: 20.0, isControlDown: true, hasOtherModifier: false))
+        XCTAssertFalse(detector.consume(timestamp: 20.5, isControlDown: true, hasOtherModifier: false))
+
+        detector.reset()
+        XCTAssertFalse(detector.consume(timestamp: 21.0, isControlDown: true, hasOtherModifier: true))
+        XCTAssertFalse(detector.consume(timestamp: 21.1, isControlDown: true, hasOtherModifier: false))
     }
 
 }

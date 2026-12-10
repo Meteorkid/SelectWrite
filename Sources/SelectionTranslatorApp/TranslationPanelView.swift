@@ -567,12 +567,12 @@ struct PermissionPanelView: View {
                 .padding(.top, 15)
 
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("macOS 需要你手动允许一次，才能读取其他应用里的选中文字。授权后 ⌥D 就能直接划词翻译。")
+                    Text("打开系统设置后，把置顶小窗中的应用拖到权限列表，并打开开关。已有此项时可直接开启。")
                         .font(.system(size: 12))
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("暂时不想授权？选中文字 → ⌘C → ⌥V；或者直接按 ⌥O 截图 OCR。")
+                    Text("暂不授权也能使用。选中文字并按 ⌘C，再点「试试剪贴板模式」。")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

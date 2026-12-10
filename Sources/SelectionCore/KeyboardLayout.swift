@@ -7,6 +7,10 @@ import CoreGraphics
 /// and sent `kVK_ANSI_C`; that key produces a different character on layouts
 /// such as Dvorak, so the synthetic ⌘C copied nothing.
 enum KeyboardLayout {
+    /// Text Input Source Services assert that they are read on the main
+    /// thread. Clipboard fallback runs on a detached task, so callers must
+    /// resolve the key code before crossing that boundary.
+    @MainActor
     static func keyCode(for character: Character) -> CGKeyCode? {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else {
             return nil
@@ -14,6 +18,7 @@ enum KeyboardLayout {
         return keyCode(for: character, inputSource: source)
     }
 
+    @MainActor
     static func keyCode(
         for character: Character,
         inputSource: TISInputSource

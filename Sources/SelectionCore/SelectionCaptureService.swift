@@ -4,7 +4,7 @@ import Carbon.HIToolbox
 
 @MainActor
 enum SelectionCaptureService {
-    private static let blockedBundleIDs: Set<String> = [
+    static let blockedBundleIDs: Set<String> = [
         "com.apple.Terminal",
         "com.googlecode.iterm2",
         "com.apple.KeychainAccess",
@@ -38,10 +38,16 @@ enum SelectionCaptureService {
         let appName = app.localizedName ?? "Unknown"
         let bundleID = app.bundleIdentifier
         let targetPID = app.processIdentifier
+        // TIS input-source APIs assert the main queue. Resolve the layout key
+        // before entering the detached clipboard fallback.
+        let copyKeyCode = KeyboardLayout.keyCode(for: "c")
 
         return await Task.detached(priority: .userInitiated) {
             guard !IsSecureEventInputEnabled(),
-                  let selected = ClipboardFallback.copySelection(targetPID: targetPID),
+                  let selected = ClipboardFallback.copySelection(
+                    targetPID: targetPID,
+                    copyKeyCode: copyKeyCode
+                  ),
                   !selected.isEmpty else {
                 return nil
             }
@@ -105,6 +111,14 @@ enum SelectionCaptureService {
         let context = range.map {
             ContextExtractor.context(around: $0, in: element, maxLength: maxContextLength)
         } ?? ""
+        let selectionBounds = (range.flatMap {
+            AX.bounds(for: $0, in: element)
+        } ?? AX.selectedTextMarkerBounds(of: element)).map {
+            SelectionHitTest.cocoaRect(
+                fromAccessibility: $0,
+                primaryScreenHeight: NSScreen.screens.first?.frame.height ?? 0
+            )
+        }
 
         return CaptureResult(
             selectedText: selected,
@@ -112,7 +126,8 @@ enum SelectionCaptureService {
             appName: app?.localizedName ?? "Unknown",
             bundleID: bundleID,
             windowTitle: AX.windowTitle(of: element),
-            source: .accessibility
+            source: .accessibility,
+            selectionBounds: selectionBounds
         )
     }
 }

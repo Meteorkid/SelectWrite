@@ -391,6 +391,13 @@ struct AppSettings: Codable, Equatable, Sendable {
     var enableMouseSelection: Bool = true
     var mouseHoverTranslate: Bool = true
     var autoTranslateOnSelection: Bool = false
+    /// Youdao-style keyboard gesture: select text, then tap Control twice.
+    /// It works without moving the pointer to the floating icon.
+    var enableDoubleControlTranslate: Bool = false
+    /// Hold Control and pause over a word to show the lookup icon. This is
+    /// intentionally separate from mouse selection: it must be opted into and
+    /// degrades to a no-op when the target app exposes no word geometry.
+    var enableHoverWordCapture: Bool = false
     var excludedBundleIDs: [String] = []
     var useDocumentContext: Bool = true
     var documentContextMaxChars: Int = 6000
@@ -443,6 +450,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         case enableMouseSelection
         case mouseHoverTranslate
         case autoTranslateOnSelection
+        case enableDoubleControlTranslate
+        case enableHoverWordCapture
         case excludedBundleIDs
         case useDocumentContext
         case documentContextMaxChars
@@ -473,6 +482,8 @@ struct AppSettings: Codable, Equatable, Sendable {
         enableMouseSelection = try container.decodeIfPresent(Bool.self, forKey: .enableMouseSelection) ?? defaults.enableMouseSelection
         mouseHoverTranslate = try container.decodeIfPresent(Bool.self, forKey: .mouseHoverTranslate) ?? defaults.mouseHoverTranslate
         autoTranslateOnSelection = try container.decodeIfPresent(Bool.self, forKey: .autoTranslateOnSelection) ?? defaults.autoTranslateOnSelection
+        enableDoubleControlTranslate = try container.decodeIfPresent(Bool.self, forKey: .enableDoubleControlTranslate) ?? defaults.enableDoubleControlTranslate
+        enableHoverWordCapture = try container.decodeIfPresent(Bool.self, forKey: .enableHoverWordCapture) ?? defaults.enableHoverWordCapture
         excludedBundleIDs = try container.decodeIfPresent([String].self, forKey: .excludedBundleIDs) ?? defaults.excludedBundleIDs
         useDocumentContext = try container.decodeIfPresent(Bool.self, forKey: .useDocumentContext) ?? defaults.useDocumentContext
         documentContextMaxChars = try container.decodeIfPresent(Int.self, forKey: .documentContextMaxChars) ?? defaults.documentContextMaxChars

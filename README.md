@@ -1,119 +1,109 @@
-# SelectionTranslator · 划词翻译
+<p align="center">
+  <img src="Support/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="104" alt="SelectWrite 应用图标">
+</p>
 
-一个 macOS 原生、轻量的阅读辅助 App。重点不是接更多翻译网站，而是把**选区所在的句子、段落和整篇文章**一起交给翻译引擎，让单词和句子在原文语境里解释，再用一个不抢焦点的浮窗展示结果。
+# 划词智写 SelectWrite
 
-当前版本：**v0.4.8**（build 13）｜macOS 14+｜arm64｜Apache-2.0｜[下载最新版](https://github.com/Meteorkid/SelectionTranslator/releases/latest)｜[更新说明](docs/release-notes-0.4.8.md)
+在 Mac 上选中文字，翻译、精读或改写。写代码时，输入一句需求，选择项目目录，就能在本机整理出一份可以交给 Codex 的任务稿。
 
-## 0.4.8 更新摘要
+**v1.0.0 · build 17**　macOS 14+ · Apple Silicon · Apache-2.0
 
-这一版修复启动自动终止，并保留 OCR 多栏/表格版面：
+[下载 Mac 版](https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.0/SelectWrite-1.0.0.zip) · [所有版本](https://github.com/Meteorkid/SelectWrite/releases) · [更新说明](docs/release-notes-1.0.0.md) · [隐私说明](PRIVACY.md)
 
-- **自动终止修复**：0.4.6/0.4.7 的 `hasFinishedLaunching` 会放行 AppKit 的 automatic termination，菜单栏 App 可能在启动后约 0.2 秒自动退出；0.4.8 仅在显式退出请求或存在可见应用窗口（如 Sparkle 更新窗口）时放行。
-- **状态栏窗口排除**：约 34×33 的 `NSStatusBarWindow` 不再被当作可见应用窗口；菜单“退出”设置显式标记，AppleEvent 退出正常识别。
-- **OCR 多栏与表格**：保留 0.4.7 的 2/3+ 栏阅读顺序和规则表格制表符输出。
-- **验证**：全量 72 tests 通过，`xcodebuild analyze` 通过；0.4.8 App 启动后持续运行超过 10 秒，automatic termination 返回 `NSTerminateCancel`，AppleEvent quit 返回 `NSTerminateNow`。
+## 先试一句需求
 
-## 界面
+> 给登录按钮加上加载状态，防止重复提交。
 
-UI 使用一套集中定义的 macOS 视觉系统：品牌头、分组标题、状态徽章、统计块、材质浮窗，以及无边框圆角翻译面板。设置页可在 **原生（默认）** 和 **液态玻璃** 两套外观之间切换；液态玻璃用环境渐变、系统玻璃胶囊和半透明表面覆盖设置、浮窗、输入翻译、历史/生词本和提示面板。设计记录与截图见 [`docs/ui-redesign.md`](docs/ui-redesign.md) 和 [`docs/liquid-glass.md`](docs/liquid-glass.md)。
+1. 从菜单栏打开「生成 Codex 任务…」。首次启动也可以在配置向导的第 3 步点「打开示例任务」。
+2. 在左侧写下需求。想让任务稿带上项目线索时，点「项目 → 选择…」，选中项目根目录。
+3. 按 **⌘↩** 在本机生成任务稿。对于上面的需求，可以检查验收条件是否涵盖慢网络下连续点击、按回车、失败后重试以及超时后结束加载。
+4. 直接在右侧编辑，点「复制任务」，再粘贴到 Codex。应用不会自动发送任务、运行项目命令或修改代码。
 
-## 下载与安装
+本机生成使用关键词和规则，无需模型、API Key 或系统授权。候选文件和建议的验收条件需要人工核对。需要更多细节时，可配置模型后点「AI 细化」。这一步使用左侧原始需求，不会将右侧手改稿当作输入。
 
-GitHub Releases：<https://github.com/Meteorkid/SelectionTranslator/releases/latest>
+## 安装与升级
 
-- `SelectionTranslator-0.4.8.zip`：可直接打开的 App，**arm64 / Apache-2.0 / Apple Development 开发签名**，尚未用 Developer ID 公证。首次打开可能被 Gatekeeper 拦截，请在 Finder 里右键“打开”，或到系统设置里允许。
-- `SelectionTranslator-0.4.8-source.zip`：源码、脚本、浏览器扩展、设计文档和更新说明。
-- 也可以从源码构建；步骤见下方「构建与测试」。
+下载并解压 `SelectWrite-1.0.0.zip`，退出旧版，把应用放入「应用程序」后打开。请先确定安装位置再授权。本版本采用本地 ad hoc 签名，未经 Apple 公证。若 macOS 阻止启动，可以核对发布来源后从源码构建。
 
-> 从 `0.4.6` / `0.4.7` 升级：这两个版本会在启动后自动退出，不能可靠地自动更新，请手动下载 `0.4.8` 覆盖安装。`0.4.5` 及更早版本仍使用旧计时器，可正常自动更新；`0.4.2` / `0.4.1` 受构建号 `< 8` 的信息型更新限制，只显示 “Learn More”。
+SelectWrite 原名 SelectionTranslator。为兼容旧版，应用包仍叫 `SelectionTranslator.app`，沿用原应用标识 `com.meteor.SelectionTranslator`、数据目录、钥匙串服务和 `selectiontranslator://` 协议。旧用户可从菜单栏选择「配置向导…」查看新功能。如果系统要求，请为新版本重新确认权限。
 
-## 已实现
+### 第 1 步　按需授权
 
-- 菜单栏 App，不占 Dock；默认快捷键可改
-- 划词翻译：Accessibility 读取选区，自动带入前后文（默认 1,600 字符）
-- 鼠标划词：选区结束后在鼠标附近出现“译”图标；点击或悬停 550ms 翻译，4.5 秒自动消失；鼠标松开点远离焦点元素时丢弃陈旧选区
-- 剪贴板翻译：`⌥V`，不依赖辅助功能
-- 输入翻译窗口：`⌥A`，可手动贴一段文章
-- 截图 OCR：`⌥O`；静默 OCR：`⌥⇧S`（只把识别文字复制到剪贴板）
-- OCR 版面重建：同一行的识别碎片合并；中英文续行按段落拼接，列表项/明显行距保留换行，段落间距保留空行
-- OCR 低置信度重试：原图不可靠时自动做灰度/对比度/锐化增强，必要时反色；按置信度、字符数和行数选择最佳 pass
-- 整篇文章上下文：设置「上下文」里可保存或从 PDF 导入当前文章，按账户隔离；AES-GCM 加密保存，划词、剪贴板、输入、浏览器入口都会带上它
-- 单词快路径：macOS 系统词典 → 内置 ECDICT 5.6 万词库 → 缓存，几十毫秒，不经过模型
-- 模型翻译：OpenAI-compatible 流式接口，DeepSeek / OpenAI / Ollama / LM Studio 共用一套协议
-- 降级链：系统词典 → 离线词库 → 内存缓存 → 本地/在线模型 → macOS 系统翻译 → 显示原文并允许复制
-- 本地账户：多账户切换、重命名、头像、删除入口；无登录、无云端
-- 历史与生词本：SQLite 本地库，按账户隔离；敏感字段 AES-GCM 加密；搜索、收藏、删除、JSONL/CSV 导出
-- Anki：AnkiConnect 测试、把收藏发送到牌组；也支持 CSV 手动导入
-- 朗读：AVSpeechSynthesizer
-- 浏览器入口：Chrome Manifest V3 扩展，选区旁出现“译”按钮，带选区 + 段落 + 整页上下文；也支持右键菜单与 `Ctrl+Shift+Y`
-- 跨 App 取词硬化：Chrome/Electron 切前台时预启用 AX 树；Chromium 通过 AX text marker 补全文和上下文；只有 `AXSelectedTextMarkerRange` 的 WebKit/Chromium 选区也能取词；AX 调用有 0.20s 超时；system-wide 焦点回退校验前台 PID
-- 剪贴板降级安全化：目标 PID 定向复制、等待 `changeCount`、保留/恢复剪贴板快照，文件复制不会被当成选中文字；截图工具浮层期间跳过；并发触发串行化
-- Safari Web Extension：已生成并签名 `browser-extension/safari-project`，在 Safari 里启用并授予“所有网站”权限后，选区浮标 → 外部协议 → App 面板的端到端链路已走通
-- Sparkle 自动更新：`appcast.xml` + EdDSA 签名，设置页与菜单都可手动检查；Sparkle 负责下载、验证与安装确认
-- 自动化回归：`SelectionTranslatorTests` 共 59 个 XCTest 用例，覆盖 URL 解析、设置迁移（含外观回退）、Prompt、缓存 key、首启标记、History/CSV、OCR 版面/段落拼接/多 pass 评分、鼠标点校验、截图浮层检测、marker 范围反查
-- URL Scheme：`selectiontranslator://translate?...`、`clipboard`、`input`、`ocr`、`silent-ocr`、`library`、`settings`；外部调用校验 Apple Event 来源 bundle ID 与代码签名证书并限流
-- 52 种目标语言目录，系统翻译与模型可用性因语言而异
-- 设置页：账户 / 翻译 / 上下文 / 快捷键 / 数据与权限，五个 Tab
-
-## 快捷键
-
-| 动作 | 默认 |
+| 要使用的功能 | 所需权限 |
 | --- | --- |
-| 划词翻译 | `⌥D` |
-| 翻译剪贴板 | `⌥V` |
-| 输入翻译 | `⌥A` |
-| 截图 OCR | `⌥O` |
-| 静默 OCR | `⌥⇧S` |
-| 历史与生词本 | `⌥L` |
-| 打开设置 | `⌥,` |
+| 本机生成任务、输入翻译、剪贴板翻译 | 无需以下两项权限 |
+| 划词、悬停取词、原位替换、Tab 补全 | 辅助功能 |
+| 截图翻译、静默 OCR | 屏幕录制 |
 
-快捷键至少需要一个修饰键；冲突组合会跳过并写系统日志。
+在向导或「设置 → 数据与权限」点对应的设置按钮。**按住置顶小窗虚线框中的应用，拖入系统权限列表**，打开同名开关并按系统提示确认身份。列表中已有该应用时，可直接开启。
 
-## 降级链
+如果系统不接受拖放，用列表里的「＋」添加，或在置顶小窗点「请求权限」。点「在访达中显示」可定位当前运行的应用。回到向导后会自动检查，也可以点「重新检查」。如系统要求重启，请退出并重新打开这一份应用。
 
-没有 API Key、也没有本地模型时，App 仍然可用：
+### 第 2 步　选择模型
 
-1. **单词**：系统词典 / 内置离线词库，几十毫秒。
-2. **整句/整段**：macOS 自带 Translation 框架，不需要 Key；首次使用可能要求下载语言包。
-3. **系统翻译也不可用**：面板保留原文，复制原文按钮可用。
+- **本机 Ollama**　启动 Ollama，点「检测本机模型」，选一个已下载的对话模型，再点「验证并使用」。验证仅发送固定示例短句，收到有效回复后才切换翻译和写作配置。
+- **其他服务**　在「设置 → 翻译」选择服务，核对兼容 OpenAI 的 API 地址与模型名，按需填写 API Key 并点「测试连接」。支持 DeepSeek、OpenAI、LM Studio 等。在线服务会收到请求中的文本。
+- **暂时跳过**　仍可生成本机任务稿，使用系统词典和内置英汉词库。整句翻译可尝试 macOS 系统翻译，可用语言取决于系统版本和语言包。
 
-截图 OCR 和静默 OCR 需要 macOS「屏幕录制」权限。未授权时 App 会显示一次说明并提供“打开系统设置”，不会替你反复弹系统窗。
+### 第 3 步　划词、替换和补全
 
-## 更新机制
+在「设置 → AI 助手」开启「划词后显示操作栏」。拖选一段文字，选择需要的动作。开启操作栏会暂停划词后立即翻译，关闭后可恢复原来的划词方式。
 
-App 使用 Sparkle 2 做自动更新，feed 是 GitHub Release 的 `appcast.xml`：
+| 入口 | 可以做什么 |
+| --- | --- |
+| 翻译 | 沿用原有翻译流程，结合选区上下文、术语表或已启用的文章上下文 |
+| Codex 任务 | 将选区作为需求，在本机生成可编辑的任务稿 |
+| 阅读 | 解释术语、精读选中的论文段落。请对照原文核对数字、单位和结论 |
+| 写作 | 润色或改写。先预览，再选择「复制」或「替换选区」 |
+| 编程 | 优化提示词、补全需求、生成验收条件 |
+| 自定义 | 添加最多 4 个动作。指令以明文保存在本机，请勿填写密钥 |
 
-```text
-https://github.com/Meteorkid/SelectionTranslator/releases/latest/download/appcast.xml
-```
+原位替换会核对前台应用、焦点、选区范围和原文。部分 Electron、浏览器和 PDF 控件不公开可写选区，这时请复制结果。
 
-- 设置 → 数据与权限 → 更新：点“检查更新”；菜单栏也有同名入口。
-- Sparkle 负责下载、EdDSA 签名验证、解压与替换；`SUPublicEDKey` 已写入 Info.plist。
-- 自动检查每天最多一次；`SUAllowsAutomaticUpdates=false`，下载/安装前仍需你确认。
-- 当前 feed 以 `v0.4.8` 为基线；`0.4.1` 的 zip 已包含 Sparkle，后续版本可自动检查。
+**Tab 补全默认关闭。** 在「设置 → AI 助手」选择一个目标应用，配置可信的本机模型服务，再开启补全。在兼容的输入框中键入至少 4 个字符，稍作停顿，出现候选后按浮窗提示用 Tab 或 ⌥Tab 接受，用 Esc 取消。输入法会影响接受键。能否在 Codex 等第三方应用中显示候选，取决于当前输入框是否向 macOS 提供光标位置和可写文本。
 
-更新信息不包含翻译内容、历史或 API Key。
+## 翻译与阅读
 
-## 文档上下文与 Anki
+- **悬停取词**　在「设置 → 翻译」开启「按住 Control 悬停取词」。按住 Control，把鼠标停在单词上约 0.45 秒，点击词旁的「译」或按设置继续悬停即可查询。取词不改变选区和剪贴板。
+- **划词翻译**　可选浮标、选中后立即翻译或连按两次 Control 翻译。浮窗优先贴近选区，Esc 或点击外部关闭。
+- **离线词典与翻译**　可使用系统词典、内置 ECDICT 英汉词库和缓存。模型或系统翻译不可用时，面板保留原文以便复制。
+- **文章上下文**　在「设置 → 上下文」粘贴正文或导入 PDF，按本地账户加密保存。开启后，翻译请求可附带与选区相关的片段。
+- **截图 OCR**　在设备上识别框选区域，支持多栏、段落和规则表格。静默 OCR 直接复制文字。截图翻译可能将识别出的文字交给模型。
+- **历史与生词本**　按本地账户区分收藏，支持搜索、朗读、JSONL 和 CSV 导出。安装 Anki 和 AnkiConnect（代码 `2055492159`）后，可在「设置 → 上下文」测试连接并发送收藏。
+- **外观与启动**　支持原生与液态玻璃外观，可从 Dock 或菜单栏打开设置，在「数据与权限」中配置登录时启动和排除的应用。参见[界面设计](docs/ui-redesign.md)与[液态玻璃说明](docs/liquid-glass.md)。
 
-- 设置 → 上下文：粘贴文章或从 PDF 导入，按账户保存；内容用 AES-GCM 加密，翻译时最多发送 6,000 字符，可在 1,000–12,000 之间调整。
-- 设置 → 上下文 → Anki：安装 Anki 与 AnkiConnect 插件（代码 `2055492159`），填地址 `http://127.0.0.1:8765`，测试连接后可发送收藏。
-- 历史与生词本 → 导出：JSONL 或 CSV；CSV 可直接给表格软件或 Anki 导入。
+## 默认快捷键
 
-## 数据位置
+| 动作 | 快捷键 |
+| --- | --- |
+| 划词翻译 | ⌥D |
+| 剪贴板翻译 | ⌥V |
+| 输入翻译 | ⌥A |
+| 截图 OCR | ⌥O |
+| 静默 OCR | ⌥⇧S |
+| 历史与生词本 | ⌥L |
+| 打开设置 | ⌥, |
+| 在任务窗口本机生成 | ⌘↩ |
 
-```text
-~/Library/Application Support/SelectionTranslator/
-├── profiles.json                         # 本地账户（0600）
-├── history.sqlite3                       # 历史 + 生词本（敏感字段 AES-GCM，0600）
-└── document-context-<account-uuid>.enc   # 当前账户的整篇上下文（AES-GCM）
-```
+全局快捷键可在「设置 → 快捷键」中调整，至少保留一个修饰键。
 
-API Key、上下文密钥与历史密钥存在 Keychain（service `com.meteor.SelectionTranslator`，account 分别为 `apiKey`、`documentContextKey` 与 `historyEncryptionKey`）。没有云端同步，也没有账号密码。
+## 数据与隐私
+
+- 选择项目后，应用在本机读取部分清单和 Swift 文件头，提取技术栈、目录、脚本名和相对路径，最多匹配 4 个候选文件。应用不会自动判断当前窗口属于哪个项目。
+- 发送项目摘要默认关闭。开启后，编程、自定义动作、AI 细化和 Tab 补全可附带最多 1,200 字摘要。文件名可能含敏感信息，请先检查。普通翻译、术语解释、论文精读、润色和改写不附带项目摘要。
+- 阅读、写作、编程及自定义模型动作会把指令和选区交给当前服务。Tab 补全仅连接 `localhost` 或 `127.0.0.1`，停输后可能自动发送光标前最多 400 个字符。请确认本机服务不会将内容转发给第三方。
+- 翻译历史、生词本和文档上下文保存在本机，敏感字段使用 AES-GCM 加密。API Key 和加密密钥由系统钥匙串保存。写作结果不进入翻译历史。
+- 更多数据范围、剪贴板降级、联网时机和删除方式见[隐私说明](PRIVACY.md)。
+
+## 更新
+
+在菜单栏或「设置 → 数据与权限」点「检查更新」。Sparkle 使用[更新源](https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml)和原有的 EdDSA 公钥校验更新。自动检查间隔为一天，安装前仍需确认。Sparkle 签名与 Apple 公证是两项独立机制。
+
+若旧版无法正常启动或获取更新，请从 [GitHub Releases](https://github.com/Meteorkid/SelectWrite/releases/latest) 手动下载安装。尤其是 v0.4.6 和 v0.4.7，可能在打开后自动退出。
 
 ## 构建与测试
 
-环境：macOS 14+、Xcode 16+、XcodeGen。
+在装有 Xcode 和 XcodeGen 的 Mac 上，从项目根目录执行以下命令。首次构建会通过 Swift Package Manager 获取 Sparkle。
 
 ```bash
 brew install xcodegen
@@ -121,9 +111,7 @@ brew install xcodegen
 open build/DerivedData/Build/Products/Debug/SelectionTranslator.app
 ```
 
-`build.sh` 会重新生成工程、构建并优先使用本机 `Apple Development` 证书签名；没有证书时退回 ad-hoc。Sparkle 通过 Swift Package Manager 引入，首次构建会解析 `https://github.com/sparkle-project/Sparkle`。
-
-测试：
+项目文件和 scheme 继续使用 SelectionTranslator。运行逻辑测试可用以下命令。
 
 ```bash
 xcodebuild test \
@@ -133,7 +121,7 @@ xcodebuild test \
   -derivedDataPath build/DerivedData
 ```
 
-当前 59 个 XCTest 用例全部通过；最后一次结果：`** TEST SUCCEEDED **`。UI 冒烟测试单独放在 `SelectionTranslatorUITests` scheme，需要先在系统里允许 XCTest 的 UI Automation 权限：
+界面测试使用单独的 `SelectionTranslatorUITests` scheme，需要在本机为测试工具允许 UI 自动化。
 
 ```bash
 xcodebuild test \
@@ -143,26 +131,19 @@ xcodebuild test \
   -derivedDataPath build/DerivedData
 ```
 
-## 浏览器扩展
+## 可选浏览器扩展
 
-### Chrome / Edge
+### Chrome 和 Edge
 
-1. 打开 `chrome://extensions`，开启“开发者模式”。
-2. “加载已解压的扩展程序”，选择 `browser-extension/chrome`。
-3. 在网页里选中文字：选区旁会出现蓝色“译”按钮；也可以右键“用划词翻译翻译选中内容”，或按 `Ctrl+Shift+Y`。
-4. Chrome 首次会询问是否允许打开 `selectiontranslator://`，允许即可把内容交给本机 App。
+1. 在浏览器扩展页开启「开发者模式」。
+2. 点「加载已解压的扩展程序」，选择 `browser-extension/chrome`。
+3. 在网页中选中文字，点击「译」、使用右键菜单或按 `Ctrl+Shift+Y`。首次使用时，浏览器可能询问是否允许打开 `selectiontranslator://`。
 
-扩展发送 `text`、`context`、`document`、`app`、`title`、`source` 参数；App 会按当前账户的文档上下文与降级链处理。扩展清单版本与主 App 同步为 `0.4.8`。
+扩展可把选区、所在段落和最多 6,000 个字符的页面正文交给本机应用。只需翻译选区时，也可直接用 ⌥D，无需安装浏览器扩展。
 
 ### Safari
 
-仓库已包含由 `xcrun safari-web-extension-converter` 生成的 Xcode 工程：
-
-```text
-browser-extension/safari-project/SelectionTranslator Safari/SelectionTranslator Safari.xcodeproj
-```
-
-构建并签名（把 `YOUR_TEAM_ID` 换成自己的 Apple Developer Team ID）：
+将 `YOUR_TEAM_ID` 替换为自己的 Apple Developer Team ID，在仓库根目录构建并签名。
 
 ```bash
 xcodebuild \
@@ -173,32 +154,8 @@ xcodebuild \
   CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=YOUR_TEAM_ID build
 ```
 
-第一次启用：
+打开生成的 `SelectionTranslator Safari.app`，在 Safari 的「设置 → 扩展」中启用扩展，授予所需的网站访问权限并刷新网页。点击「译」时，按提示确认使用外部协议打开应用。
 
-1. 打开生成的 `SelectionTranslator Safari.app`，让它启动一次。
-2. 打开 Safari → 设置 → 扩展，勾选 `SelectionTranslator for Safari`。
-3. 在同一页点“在每个网站上始终允许…”并在系统确认框里允许；否则 content script 不会注入网页。
-4. 刷新网页，选中文字后会出现“译”浮标；点击后会弹一次 `selectiontranslator://` 的外部协议确认，选择“允许”。
+## 许可与版本记录
 
-已完成的验收：Safari 页选区浮标出现 → 点击浮标 → 系统协议确认 → App 面板显示中英结果，且上下文与整页文档字段有值。
-
-如果只需要在当前 Mac 上使用，App 的 `⌥D` 划词快捷键不依赖浏览器扩展，也可以工作。
-
-## 隐私与许可
-
-- 隐私说明：[`PRIVACY.md`](PRIVACY.md)；App 内“设置 → 隐私与引导”和首启页都有入口。
-- 许可证：Apache License 2.0，全文见 [`LICENSE`](LICENSE)。
-- 第三方组件：Sparkle（MIT）、ECDICT（MIT），详见 `Support/Resources/NOTICE.md`。
-- 默认不接入分析 SDK、崩溃上报或云端账户；只有主动翻译、打开 AnkiConnect、检查更新时才会联网。
-
-## 已知边界
-
-- 52 种语言只是目录；实际能否翻译取决于系统语言包或模型能力。
-- 系统词典使用 macOS `DCSCopyTextDefinition`，不同系统版本的词条质量不同。
-- 浏览器扩展通过外部 URL Scheme 拉起 App，首次需要用户在浏览器里允许；没有内置本地 HTTP server。
-- Chrome 扩展已在干净测试 profile 完成“安装 → 浮标 → 点击 → 拉起 App”的端到端验收；Safari 已在 `safari-project` 构建、签名并完成“启用 → 浮标 → 拉起 App”的端到端验收。日常浏览器仍需手动加载/启用一次。
-- 截图 OCR / 静默 OCR 需要屏幕录制权限；本机已授权并完成一次交互式框选 OCR，但 OCR 对选区质量敏感，识别率不等于完美。未授权时 App 只提示一次，不反复弹系统窗。
-- 当前只有 `Apple Development` 证书，无法完成 Developer ID 公证；`scripts/notarize.sh` 已准备好嵌套 Sparkle 组件的签名流程，但不会伪造“已公证”结果。
-- 不接 MDict、20+ 翻译服务、WebDAV、插件系统、多引擎并排；这些属于大型产品取舍，不是轻量 MVP 的优先项。
-
-更细的版本记录见 [`CHANGELOG.md`](CHANGELOG.md)、[`docs/release-notes-0.4.8.md`](docs/release-notes-0.4.8.md)、[`docs/release-notes-0.4.7.md`](docs/release-notes-0.4.7.md)、[`docs/release-notes-0.4.6.md`](docs/release-notes-0.4.6.md)、[`docs/release-notes-0.4.5.md`](docs/release-notes-0.4.5.md)、[`docs/release-notes-0.4.4.md`](docs/release-notes-0.4.4.md)、[`docs/release-notes-0.4.3.md`](docs/release-notes-0.4.3.md)、[`docs/release-notes-0.4.2.md`](docs/release-notes-0.4.2.md)、[`docs/v0.4.0-status.md`](docs/v0.4.0-status.md) 和 [`docs/easydict-review.md`](docs/easydict-review.md)。
+本项目采用 [Apache License 2.0](LICENSE)。Sparkle 与 ECDICT 采用 MIT 许可，参见[第三方声明](Support/Resources/NOTICE.md)。历次更新见 [CHANGELOG.md](CHANGELOG.md)。

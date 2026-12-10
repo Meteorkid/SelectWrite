@@ -36,7 +36,29 @@ actor HistoryStore {
     private var didMigrateLegacyRows = false
     private var didAttemptCorruptRecovery = false
 
-    init(databaseURL: URL? = nil, encryptionKey: Data? = nil) {
+    /// The history UI searches on every debounced keystroke. Text fields are
+    /// encrypted at rest, so searching cannot use SQL LIKE; without a cache
+    /// each keystroke would decrypt the entire account again. Keep the newest
+    /// page decrypted in memory, and resolve a rare term through the encrypted
+    /// Bloom index instead of scanning and decrypting the whole account.
+    private struct SearchCache {
+        let accountID: UUID
+        var records: [QueryRecord]
+        var isComplete: Bool
+    }
+
+    private let searchCacheLimit: Int
+    private var searchCache: SearchCache?
+    /// Accounts whose NULL Bloom rows have been backfilled in this process.
+    /// Without this, every keystroke after a completed backfill would still
+    /// scan for `search_bloom IS NULL`.
+    private var bloomReadyAccounts: Set<UUID> = []
+
+    init(
+        databaseURL: URL? = nil,
+        encryptionKey: Data? = nil,
+        searchCacheLimit: Int = 5_000
+    ) {
         let resolvedURL: URL
         if let databaseURL {
             resolvedURL = databaseURL
@@ -60,6 +82,7 @@ actor HistoryStore {
         )
         self.databaseURL = resolvedURL
         self.encryptionKeyOverride = encryptionKey
+        self.searchCacheLimit = max(0, searchCacheLimit)
 
         var handle: OpaquePointer?
         let result = sqlite3_open_v2(
@@ -92,11 +115,12 @@ actor HistoryStore {
     func insert(_ record: QueryRecord) throws -> Int64 {
         let db = try requireDatabase()
         let cipher = try requireCipher()
+        let searchBloom = HistorySearchBloom.make(for: record, cipher: cipher)
         let sql = """
         INSERT INTO queries
         (account_id, created_at, source_text, translated_text, context, app_name, bundle_id,
-         source_kind, engine, target_language, is_favorite, char_count)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+         source_kind, engine, target_language, is_favorite, char_count, search_bloom)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         let statement = try prepare(sql, in: db)
         defer { sqlite3_finalize(statement) }
@@ -113,11 +137,26 @@ actor HistoryStore {
         try bind(record.targetLanguage, to: statement, index: 10)
         sqlite3_bind_int(statement, 11, record.isFavorite ? 1 : 0)
         sqlite3_bind_int64(statement, 12, Int64(record.sourceText.count))
+        try bind(searchBloom, to: statement, index: 13)
 
         guard sqlite3_step(statement) == SQLITE_DONE else {
             throw lastError(db)
         }
-        return sqlite3_last_insert_rowid(db)
+        let id = sqlite3_last_insert_rowid(db)
+        if var cache = searchCache, cache.accountID == record.accountID {
+            var stored = record
+            stored.id = id
+            let insertionIndex = cache.records.firstIndex {
+                $0.createdAt <= stored.createdAt
+            } ?? cache.records.endIndex
+            cache.records.insert(stored, at: insertionIndex)
+            if cache.records.count > searchCacheLimit {
+                cache.records.removeLast()
+                cache.isComplete = false
+            }
+            searchCache = cache
+        }
+        return id
     }
 
     func records(
@@ -130,40 +169,313 @@ actor HistoryStore {
         let db = try requireDatabase()
         let cipher = readableCipher()
         let trimmedSearch = search.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // The common interactive path: the newest page is already decrypted,
+        // so typing in the search field filters memory instead of decrypting
+        // the account on every keystroke. A rare term falls through to the
+        // encrypted Bloom index instead of decrypting the whole account.
+        if !trimmedSearch.isEmpty, let limit {
+            try ensureSearchCache(accountID: accountID)
+            if let cache = searchCache, cache.accountID == accountID {
+                var matches: [QueryRecord] = []
+                matches.reserveCapacity(min(limit, 300))
+                for record in cache.records {
+                    if favoritesOnly && !record.isFavorite { continue }
+                    if matchesSearch(record, search: trimmedSearch) {
+                        matches.append(record)
+                        if matches.count >= limit { break }
+                    }
+                }
+                if matches.count >= limit || cache.isComplete {
+                    return matches
+                }
+            }
+            if cipher.isAvailable {
+                return try searchWithBloom(
+                    accountID: accountID,
+                    search: trimmedSearch,
+                    favoritesOnly: favoritesOnly,
+                    limit: limit,
+                    cipher: cipher
+                )
+            }
+        }
+
         // SQLite treats a negative LIMIT as "no limit". Keep the interactive
         // history bounded, but let export read the whole account.
         let defaultLimit = limit.map { Int32(clamping: $0) } ?? -1
         let whereFavorite = favoritesOnly ? "AND is_favorite = 1" : ""
-        let scanLimit = trimmedSearch.isEmpty ? defaultLimit : 100_000
         let sql = """
         SELECT id, account_id, created_at, source_text, translated_text, context,
                app_name, bundle_id, source_kind, engine, target_language, is_favorite
         FROM queries
         WHERE account_id = ? \(whereFavorite)
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT ?;
         """
         let statement = try prepare(sql, in: db)
         defer { sqlite3_finalize(statement) }
 
         try bind(accountID.uuidString, to: statement, index: 1)
-        // Encrypted text cannot be searched with SQL LIKE: decrypt the
-        // account's newest rows in memory and stop at the caller's limit.
-        sqlite3_bind_int(statement, 2, Int32(scanLimit))
+        // This path is used for empty queries and for the rare case where
+        // the Keychain key is unavailable; normal searches use the Bloom
+        // index above and never decrypt the whole account.
+        sqlite3_bind_int(statement, 2, defaultLimit)
 
         var result: [QueryRecord] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             let record = readRecord(from: statement, cipher: cipher)
-            if trimmedSearch.isEmpty
-                || record.sourceText.localizedCaseInsensitiveContains(trimmedSearch)
-                || record.translatedText.localizedCaseInsensitiveContains(trimmedSearch)
-                || record.context.localizedCaseInsensitiveContains(trimmedSearch)
-                || record.appName.localizedCaseInsensitiveContains(trimmedSearch) {
+            if trimmedSearch.isEmpty || matchesSearch(record, search: trimmedSearch) {
                 result.append(record)
                 if !trimmedSearch.isEmpty, let limit, result.count >= limit { break }
             }
         }
         return result
+    }
+
+    private func ensureSearchCache(accountID: UUID) throws {
+        guard searchCacheLimit > 0 else {
+            searchCache = nil
+            return
+        }
+        if let cache = searchCache, cache.accountID == accountID { return }
+        let records = try records(
+            accountID: accountID,
+            search: "",
+            favoritesOnly: false,
+            limit: searchCacheLimit
+        )
+        searchCache = SearchCache(
+            accountID: accountID,
+            records: records,
+            isComplete: records.count < searchCacheLimit
+        )
+    }
+
+    private func matchesSearch(_ record: QueryRecord, search: String) -> Bool {
+        record.sourceText.localizedCaseInsensitiveContains(search)
+            || record.translatedText.localizedCaseInsensitiveContains(search)
+            || record.context.localizedCaseInsensitiveContains(search)
+            || record.appName.localizedCaseInsensitiveContains(search)
+    }
+
+    private struct BloomPageRow {
+        let id: Int64
+        let createdAt: Date
+        let bloom: Data?
+    }
+
+    /// Searches the encrypted Bloom index from newest to oldest. Candidates
+    /// are decrypted and checked with `matchesSearch`; a Bloom false positive
+    /// only costs one decryption, while a false negative is impossible.
+    private func searchWithBloom(
+        accountID: UUID,
+        search: String,
+        favoritesOnly: Bool,
+        limit: Int,
+        cipher: HistoryCipher
+    ) throws -> [QueryRecord] {
+        let grams = HistorySearchBloom.queryGrams(for: search)
+        guard !grams.isEmpty else { return [] }
+        try ensureSearchBloom(accountID: accountID, cipher: cipher)
+
+        let pageSize = 256
+        var results: [QueryRecord] = []
+        var cursor: (date: Date, id: Int64)?
+        while results.count < limit {
+            let page = try bloomPage(
+                accountID: accountID,
+                favoritesOnly: favoritesOnly,
+                after: cursor,
+                limit: pageSize
+            )
+            guard !page.isEmpty else { break }
+            if let last = page.last {
+                cursor = (last.createdAt, last.id)
+            }
+
+            let candidates = page.compactMap { row in
+                HistorySearchBloom.mightContain(
+                    blob: row.bloom,
+                    grams: grams,
+                    cipher: cipher
+                ) ? row.id : nil
+            }
+            if !candidates.isEmpty {
+                for record in try recordsByIDs(candidates, cipher: cipher) {
+                    guard matchesSearch(record, search: search) else { continue }
+                    results.append(record)
+                    if results.count >= limit { break }
+                }
+            }
+            if page.count < pageSize { break }
+        }
+        return results
+    }
+
+    /// Backfills the Bloom filter for rows written before the index existed,
+    /// or rows whose translation was edited. The work is done in small
+    /// transactions so a large history does not hold the database lock for
+    /// the whole migration.
+    private func ensureSearchBloom(
+        accountID: UUID,
+        cipher: HistoryCipher
+    ) throws {
+        if bloomReadyAccounts.contains(accountID) { return }
+        let db = try requireDatabase()
+        var lastID: Int64?
+        while true {
+            let records = try missingBloomRecords(
+                accountID: accountID,
+                cipher: cipher,
+                before: lastID
+            )
+            guard !records.isEmpty else {
+                bloomReadyAccounts.insert(accountID)
+                return
+            }
+            lastID = records.last?.id
+            let blooms = records.map { record in
+                (
+                    id: record.id,
+                    data: HistorySearchBloom.make(for: record, cipher: cipher)
+                )
+            }
+
+            guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else {
+                throw lastError(db)
+            }
+            do {
+                let update = try prepare(
+                    "UPDATE queries SET search_bloom = ? WHERE id = ?;",
+                    in: db
+                )
+                defer { sqlite3_finalize(update) }
+                for bloom in blooms {
+                    try bind(bloom.data, to: update, index: 1)
+                    sqlite3_bind_int64(update, 2, bloom.id)
+                    guard sqlite3_step(update) == SQLITE_DONE else {
+                        throw lastError(db)
+                    }
+                    sqlite3_reset(update)
+                    sqlite3_clear_bindings(update)
+                }
+                guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else {
+                    throw lastError(db)
+                }
+            } catch {
+                sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+                throw error
+            }
+        }
+    }
+
+    private func missingBloomRecords(
+        accountID: UUID,
+        cipher: HistoryCipher,
+        before lastID: Int64?
+    ) throws -> [QueryRecord] {
+        let db = try requireDatabase()
+        let sql = """
+        SELECT id, account_id, created_at, source_text, translated_text, context,
+               app_name, bundle_id, source_kind, engine, target_language, is_favorite
+        FROM queries
+        WHERE account_id = ? AND search_bloom IS NULL
+          \(lastID == nil ? "" : "AND id < ?")
+        ORDER BY id DESC
+        LIMIT 128;
+        """
+        let statement = try prepare(sql, in: db)
+        defer { sqlite3_finalize(statement) }
+        try bind(accountID.uuidString, to: statement, index: 1)
+        if let lastID {
+            sqlite3_bind_int64(statement, 2, lastID)
+        }
+
+        var records: [QueryRecord] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            records.append(readRecord(from: statement, cipher: cipher))
+        }
+        return records
+    }
+
+    private func bloomPage(
+        accountID: UUID,
+        favoritesOnly: Bool,
+        after cursor: (date: Date, id: Int64)?,
+        limit: Int
+    ) throws -> [BloomPageRow] {
+        let db = try requireDatabase()
+        var conditions = ["account_id = ?"]
+        if favoritesOnly {
+            conditions.append("is_favorite = 1")
+        }
+        if cursor != nil {
+            conditions.append("(created_at < ? OR (created_at = ? AND id < ?))")
+        }
+        let sql = """
+        SELECT id, created_at, search_bloom
+        FROM queries
+        WHERE \(conditions.joined(separator: " AND "))
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?;
+        """
+        let statement = try prepare(sql, in: db)
+        defer { sqlite3_finalize(statement) }
+
+        var parameter: Int32 = 1
+        try bind(accountID.uuidString, to: statement, index: parameter)
+        parameter += 1
+        if let cursor {
+            sqlite3_bind_double(statement, parameter, cursor.date.timeIntervalSince1970)
+            parameter += 1
+            sqlite3_bind_double(statement, parameter, cursor.date.timeIntervalSince1970)
+            parameter += 1
+            sqlite3_bind_int64(statement, parameter, cursor.id)
+            parameter += 1
+        }
+        sqlite3_bind_int(statement, parameter, Int32(clamping: limit))
+
+        var rows: [BloomPageRow] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            rows.append(
+                BloomPageRow(
+                    id: sqlite3_column_int64(statement, 0),
+                    createdAt: Date(
+                        timeIntervalSince1970: sqlite3_column_double(statement, 1)
+                    ),
+                    bloom: blob(statement, 2)
+                )
+            )
+        }
+        return rows
+    }
+
+    private func recordsByIDs(
+        _ ids: [Int64],
+        cipher: HistoryCipher
+    ) throws -> [QueryRecord] {
+        guard !ids.isEmpty else { return [] }
+        let db = try requireDatabase()
+        let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let sql = """
+        SELECT id, account_id, created_at, source_text, translated_text, context,
+               app_name, bundle_id, source_kind, engine, target_language, is_favorite
+        FROM queries
+        WHERE id IN (\(placeholders))
+        ORDER BY created_at DESC, id DESC;
+        """
+        let statement = try prepare(sql, in: db)
+        defer { sqlite3_finalize(statement) }
+        for (index, id) in ids.enumerated() {
+            sqlite3_bind_int64(statement, Int32(index + 1), id)
+        }
+
+        var records: [QueryRecord] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            records.append(readRecord(from: statement, cipher: cipher))
+        }
+        return records
     }
 
     func allRecords(accountID: UUID) throws -> [QueryRecord] {
@@ -173,7 +485,7 @@ actor HistoryStore {
     func updateTranslation(id: Int64, translatedText: String, engine: String) throws {
         let db = try requireDatabase()
         let statement = try prepare(
-            "UPDATE queries SET translated_text = ?, engine = ? WHERE id = ?;",
+            "UPDATE queries SET translated_text = ?, engine = ?, search_bloom = NULL WHERE id = ?;",
             in: db
         )
         defer { sqlite3_finalize(statement) }
@@ -182,6 +494,15 @@ actor HistoryStore {
         try bind(engine, to: statement, index: 2)
         sqlite3_bind_int64(statement, 3, id)
         guard sqlite3_step(statement) == SQLITE_DONE else { throw lastError(db) }
+        // The translation changed, so its Bloom filter no longer describes
+        // the row. Invalidate the ready flag so the next search rebuilds it.
+        bloomReadyAccounts.removeAll()
+        if var cache = searchCache,
+           let index = cache.records.firstIndex(where: { $0.id == id }) {
+            cache.records[index].translatedText = translatedText
+            cache.records[index].engine = engine
+            searchCache = cache
+        }
     }
 
     func setFavorite(id: Int64, isFavorite: Bool) throws {
@@ -191,6 +512,11 @@ actor HistoryStore {
         sqlite3_bind_int(statement, 1, isFavorite ? 1 : 0)
         sqlite3_bind_int64(statement, 2, id)
         guard sqlite3_step(statement) == SQLITE_DONE else { throw lastError(db) }
+        if var cache = searchCache,
+           let index = cache.records.firstIndex(where: { $0.id == id }) {
+            cache.records[index].isFavorite = isFavorite
+            searchCache = cache
+        }
     }
 
     func delete(id: Int64) throws {
@@ -199,6 +525,10 @@ actor HistoryStore {
         defer { sqlite3_finalize(statement) }
         sqlite3_bind_int64(statement, 1, id)
         guard sqlite3_step(statement) == SQLITE_DONE else { throw lastError(db) }
+        if var cache = searchCache {
+            cache.records.removeAll { $0.id == id }
+            searchCache = cache
+        }
     }
 
     var encryptionAvailable: Bool {
@@ -373,7 +703,8 @@ actor HistoryStore {
             engine TEXT NOT NULL DEFAULT '',
             target_language TEXT NOT NULL DEFAULT '',
             is_favorite INTEGER NOT NULL DEFAULT 0,
-            char_count INTEGER NOT NULL DEFAULT 0
+            char_count INTEGER NOT NULL DEFAULT 0,
+            search_bloom BLOB
         );
         CREATE INDEX IF NOT EXISTS idx_queries_account_created
             ON queries(account_id, created_at DESC);
@@ -423,6 +754,11 @@ actor HistoryStore {
             definition: "INTEGER NOT NULL DEFAULT 0",
             in: db
         )
+        try addColumnIfNeeded(
+            "search_bloom",
+            definition: "BLOB",
+            in: db
+        )
     }
 
     private func sqliteError(result: Int32, message: String) -> HistoryStoreError {
@@ -442,6 +778,8 @@ actor HistoryStore {
     /// database. The caller is told the backup path through UserDefaults so
     /// the settings UI can point at the recoverable bytes.
     private func recoverCorruptDatabase(reason: String) throws {
+        searchCache = nil
+        bloomReadyAccounts.removeAll()
         guard !didAttemptCorruptRecovery else {
             throw HistoryStoreError.databaseCorrupt(reason)
         }
@@ -556,6 +894,7 @@ actor HistoryStore {
     /// Keychain key is unavailable). `requireDatabase` retries on later calls,
     /// so granting access during the same session can finish the migration.
     private func migrateLegacyRows(_ db: OpaquePointer) throws -> Bool {
+        bloomReadyAccounts.removeAll()
         // Select any row that still has a non-empty plaintext field, or an
         // encrypted row whose character count has not been backfilled. This
         // also repairs rows left half-migrated by an interrupted write.
@@ -573,7 +912,7 @@ actor HistoryStore {
         defer { sqlite3_finalize(select) }
 
         let update = try prepare(
-            "UPDATE queries SET source_text = ?, translated_text = ?, context = ?, app_name = ?, bundle_id = ?, char_count = ? WHERE id = ?;",
+            "UPDATE queries SET source_text = ?, translated_text = ?, context = ?, app_name = ?, bundle_id = ?, char_count = ?, search_bloom = NULL WHERE id = ?;",
             in: db
         )
         defer { sqlite3_finalize(update) }
@@ -665,9 +1004,15 @@ actor HistoryStore {
             return cipher ?? .unavailable
         }
         let retried = HistoryCipher(keyOverride: encryptionKeyOverride)
+        let wasAvailable = cipher?.isAvailable ?? false
         cipher = retried
         if retried.isAvailable {
             lastCipherFailureAt = nil
+            if !wasAvailable {
+                // A cache built while the Keychain was unavailable contains
+                // placeholder text; rebuild it now that decryption works.
+                searchCache = nil
+            }
             migrateIfPossible()
         } else {
             lastCipherFailureAt = Date()
@@ -678,6 +1023,9 @@ actor HistoryStore {
     private func migrateIfPossible() {
         guard !didMigrateLegacyRows, let database else { return }
         didMigrateLegacyRows = (try? migrateLegacyRows(database)) ?? false
+        // Even a partial migration can rewrite rows, so the decrypted search
+        // page must be rebuilt before it is trusted.
+        searchCache = nil
     }
 
     private func requireCipher() throws -> HistoryCipher {
@@ -694,12 +1042,16 @@ actor HistoryStore {
             throw HistoryCipherError.keyUnavailable
         }
         let retried = HistoryCipher(keyOverride: encryptionKeyOverride)
+        let wasAvailable = cipher?.isAvailable ?? false
         cipher = retried
         guard retried.isAvailable else {
             lastCipherFailureAt = Date()
             throw HistoryCipherError.keyUnavailable
         }
         lastCipherFailureAt = nil
+        if !wasAvailable {
+            searchCache = nil
+        }
         migrateIfPossible()
         return retried
     }
@@ -716,6 +1068,25 @@ actor HistoryStore {
     private func bind(_ value: String, to statement: OpaquePointer, index: Int32) throws {
         guard sqlite3_bind_text(statement, index, value, -1, sqliteTransient) == SQLITE_OK else {
             throw HistoryStoreError.sqlite("绑定文本失败")
+        }
+    }
+
+    private func bind(_ value: Data, to statement: OpaquePointer, index: Int32) throws {
+        guard !value.isEmpty else {
+            sqlite3_bind_null(statement, index)
+            return
+        }
+        let result = value.withUnsafeBytes { buffer in
+            sqlite3_bind_blob(
+                statement,
+                index,
+                buffer.baseAddress,
+                Int32(buffer.count),
+                sqliteTransient
+            )
+        }
+        guard result == SQLITE_OK else {
+            throw HistoryStoreError.sqlite("绑定搜索索引失败")
         }
     }
 
@@ -750,6 +1121,17 @@ actor HistoryStore {
     private func decrypted(_ value: String, cipher: HistoryCipher) -> String {
         guard HistoryCipher.isEncrypted(value) else { return value }
         return (try? cipher.decrypt(value)) ?? "🔒 历史不可解密"
+    }
+
+    private func blob(_ statement: OpaquePointer, _ index: Int32) -> Data? {
+        guard sqlite3_column_type(statement, index) != SQLITE_NULL else {
+            return nil
+        }
+        let count = Int(sqlite3_column_bytes(statement, index))
+        guard count > 0, let bytes = sqlite3_column_blob(statement, index) else {
+            return Data()
+        }
+        return Data(bytes: bytes, count: count)
     }
 
     private func text(_ statement: OpaquePointer, _ index: Int32) -> String {

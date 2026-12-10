@@ -7,30 +7,28 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private let log = Logger(subsystem: "com.meteor.SelectionTranslator", category: "onboarding")
     private var window: NSWindow?
     private var onComplete: (() -> Void)?
-    private var didComplete = false
 
     func show(
-        appearance: AppAppearance,
+        store: SettingsStore,
         onOpenPrivacy: @escaping () -> Void,
         onComplete: @escaping () -> Void
     ) {
         self.onComplete = onComplete
-        didComplete = false
 
         if window == nil {
             let view = OnboardingView(
-                appearance: appearance,
-                onComplete: { [weak self] in self?.finish() },
+                store: store,
+                onComplete: { [weak self] in self?.window?.close() },
                 onOpenPrivacy: onOpenPrivacy
             )
             let hosting = NSHostingView(rootView: view)
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 620, height: 640),
+                contentRect: NSRect(x: 0, y: 0, width: 676, height: 622),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
             )
-            window.title = "欢迎使用划词翻译"
+            window.title = "欢迎使用 \(AppVersion.product)"
             window.isReleasedWhenClosed = false
             window.contentView = hosting
             window.delegate = self
@@ -44,16 +42,12 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window?.orderFrontRegardless()
     }
 
-    private func finish() {
-        guard !didComplete else { return }
-        didComplete = true
-        log.info("onboarding completed")
-        onComplete?()
-        onComplete = nil
-        window?.close()
-    }
-
     func windowWillClose(_ notification: Notification) {
-        finish()
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        let callback = onComplete
+        window = nil
+        onComplete = nil
+        PermissionAssistant.shared.dismiss()
+        callback?()
     }
 }

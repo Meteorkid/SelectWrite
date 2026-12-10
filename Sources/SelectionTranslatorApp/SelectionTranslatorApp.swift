@@ -7,7 +7,7 @@ struct SelectionTranslatorApp: App {
     @StateObject private var appState = AppState()
 
     var body: some Scene {
-        MenuBarExtra("划词翻译", systemImage: "character.bubble") {
+        MenuBarExtra(AppVersion.product, systemImage: "character.bubble") {
             MenuBarContent(appState: appState)
         }
         .menuBarExtraStyle(.menu)
@@ -44,6 +44,9 @@ private struct MenuBarContent: View {
         Button("输入翻译…（\(settings.settings.hotkeys.input.display)）") {
             appState.openInput()
         }
+        Button("生成 Codex 任务…") {
+            appState.openCodexTask()
+        }
         Button("截图 OCR（\(settings.settings.hotkeys.ocr.display)）") {
             appState.translateOCR()
         }
@@ -56,6 +59,9 @@ private struct MenuBarContent: View {
         }
         Button("设置…（\(settings.settings.hotkeys.settings.display)）") {
             appState.openSettings()
+        }
+        Button("配置向导…") {
+            appState.presentOnboardingIfNeeded(force: true)
         }
         Button("检查更新…") {
             appState.checkForUpdates()

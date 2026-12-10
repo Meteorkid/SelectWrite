@@ -28,11 +28,16 @@ enum ProviderError: LocalizedError {
 }
 
 struct OpenAICompatibleProvider: Sendable {
-    func stream(_ request: TranslationRequest) -> AsyncThrowingStream<String, Error> {
+    var session: URLSession = .shared
+
+    func stream(
+        _ request: TranslationRequest,
+        writingMessages: [[String: String]]? = nil
+    ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    try await run(request, continuation: continuation)
+                    try await run(request, writingMessages: writingMessages, continuation: continuation)
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -46,6 +51,7 @@ struct OpenAICompatibleProvider: Sendable {
 
     private func run(
         _ request: TranslationRequest,
+        writingMessages: [[String: String]]?,
         continuation: AsyncThrowingStream<String, Error>.Continuation
     ) async throws {
         var base = EndpointURL.normalizedBase(request.apiBaseURL)
@@ -77,11 +83,15 @@ struct OpenAICompatibleProvider: Sendable {
             "stream": true,
             "temperature": safeTemperature,
             "max_tokens": safeMaxTokens,
-            "messages": PromptBuilder.translationMessages(for: request)
+            "messages": writingMessages ?? PromptBuilder.translationMessages(for: request)
         ]
         urlRequest.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (bytes, response) = try await URLSession.shared.bytes(for: urlRequest)
+        // Automatic completions must never follow a loopback redirect to a remote host.
+        let writing = writingMessages != nil
+        let (bytes, response) = try await session.bytes(
+            for: urlRequest, delegate: writing ? NoWritingRedirect() : nil
+        )
         guard let http = response as? HTTPURLResponse else {
             throw ProviderError.emptyResponse
         }
@@ -97,11 +107,13 @@ struct OpenAICompatibleProvider: Sendable {
         }
 
         var didReceiveContent = false
+        var complete = false
         for try await line in bytes.lines {
             try Task.checkCancellation()
             guard line.hasPrefix("data:") else { continue }
             let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
             if payload == "[DONE]" {
+                complete = true
                 break
             }
             guard let data = payload.data(using: .utf8) else { continue }
@@ -114,7 +126,12 @@ struct OpenAICompatibleProvider: Sendable {
                 throw ProviderError.stream(message)
             }
             guard let chunk = try? JSONDecoder().decode(StreamChunk.self, from: data),
-                  let content = chunk.choices.first?.delta.content,
+                  let choice = chunk.choices.first else { continue }
+            if writing, let reason = choice.finish_reason, !reason.isEmpty {
+                guard reason == "stop" else { throw ProviderError.stream("输出被截断，请缩短选区或调高输出上限。") }
+                complete = true
+            }
+            guard let content = choice.delta.content,
                   !content.isEmpty else {
                 continue
             }
@@ -122,6 +139,7 @@ struct OpenAICompatibleProvider: Sendable {
             continuation.yield(content)
         }
 
+        if writing && !complete { throw ProviderError.stream("生成中断，已保留原文。") }
         if !didReceiveContent {
             throw ProviderError.emptyResponse
         }
@@ -135,7 +153,17 @@ private struct StreamChunk: Decodable {
         }
 
         let delta: Delta
+        let finish_reason: String?
     }
 
     let choices: [Choice]
+}
+
+private final class NoWritingRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
 }

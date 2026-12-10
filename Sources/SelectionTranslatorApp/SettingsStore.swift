@@ -15,7 +15,7 @@ final class SettingsStore: ObservableObject {
                 settings = decoded
                 // Existing 0.4.0 installs keep their current setup and should
                 // not be interrupted by a first-run guide.
-                OnboardingState.markCompleted()
+                OnboardingState.migrateExistingSettings()
                 // Write the migrated shape back once, so future launches do
                 // not keep re-inferring fields absent from the old JSON.
                 save()

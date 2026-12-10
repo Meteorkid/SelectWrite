@@ -14,6 +14,7 @@ enum ClipboardFallback {
     /// this waits for the target app to actually change the pasteboard.
     static func copySelection(
         targetPID: pid_t? = nil,
+        copyKeyCode: CGKeyCode? = nil,
         timeout: TimeInterval = 0.28,
         lateRestoreWindow: TimeInterval = 0.8
     ) -> String? {
@@ -28,7 +29,7 @@ enum ClipboardFallback {
         let snapshot = snapshotItems(pasteboard)
         let originalChangeCount = pasteboard.changeCount
 
-        guard postCopyCommand(to: targetPID) else { return nil }
+        guard postCopyCommand(to: targetPID, copyKeyCode: copyKeyCode) else { return nil }
 
         let deadline = Date().addingTimeInterval(timeout)
         var sawCopy = false
@@ -58,17 +59,20 @@ enum ClipboardFallback {
         return text
     }
 
-    private static func postCopyCommand(to processIdentifier: pid_t?) -> Bool {
+    private static func postCopyCommand(
+        to processIdentifier: pid_t?,
+        copyKeyCode: CGKeyCode?
+    ) -> Bool {
         guard !IsSecureEventInputEnabled(),
               let source = CGEventSource(stateID: .privateState)
         else {
             return false
         }
 
-        // Resolve the key that produces "c" in the active layout; on Dvorak
-        // this is not kVK_ANSI_C. Keep the ANSI key as a safe fallback if the
-        // input source does not expose a Unicode layout.
-        let keyCode = KeyboardLayout.keyCode(for: "c") ?? CGKeyCode(kVK_ANSI_C)
+        // The key that produces "c" in the active layout is resolved on the
+        // main thread by the caller. Never call TIS APIs from this detached
+        // path: they assert main-queue and crash with SIGTRAP otherwise.
+        let keyCode = copyKeyCode ?? CGKeyCode(kVK_ANSI_C)
         guard let keyDown = CGEvent(
             keyboardEventSource: source,
             virtualKey: keyCode,

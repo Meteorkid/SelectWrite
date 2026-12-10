@@ -381,6 +381,37 @@ final class OCRTextLayoutTests: XCTestCase {
         XCTAssertEqual(enhanced.height, 200)
     }
 
+    func testGrayscaleFallbackScalesBoostsContrastAndInverts() throws {
+        let source = try XCTUnwrap(CGContext(
+            data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        source.setFillColor(gray: 0.25, alpha: 1)
+        source.fill(CGRect(x: 0, y: 0, width: 2, height: 1))
+        let image = try XCTUnwrap(source.makeImage())
+        func sample(inverted: Bool) throws -> Int {
+            let result = try XCTUnwrap(OCRImageEnhancer.grayscaleFallback(
+                from: image, size: CGSize(width: 4, height: 2), inverted: inverted
+            ))
+            XCTAssertEqual(result.width, 4)
+            XCTAssertEqual(result.height, 2)
+            XCTAssertEqual(result.bitsPerPixel, 8)
+            let data = try XCTUnwrap(result.dataProvider?.data)
+            return Int(try XCTUnwrap(CFDataGetBytePtr(data)).pointee)
+        }
+        let normal = try sample(inverted: false)
+        XCTAssertGreaterThan(normal, 0)
+        XCTAssertLessThan(normal, 64)
+        XCTAssertEqual(try sample(inverted: true), 255 - normal)
+    }
+
+    func testGrayscaleFallbackRejectsOversizeOrInvalidDimensions() throws {
+        let image = try XCTUnwrap(makeImage(width: 1, height: 1))
+        for size in [CGSize(width: 8_192, height: 8_192), CGSize(width: CGFloat.infinity, height: 1), .zero] {
+            XCTAssertNil(OCRImageEnhancer.grayscaleFallback(from: image, size: size, inverted: false))
+        }
+    }
+
     private func makeImage(width: Int, height: Int) -> CGImage? {
         guard let context = CGContext(
             data: nil,

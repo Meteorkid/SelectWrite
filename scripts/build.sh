@@ -4,17 +4,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+CONFIGURATION="${CONFIGURATION:-Debug}"
 xcodegen generate
 
 xcodebuild \
   -project SelectionTranslator.xcodeproj \
   -scheme SelectionTranslator \
-  -configuration Debug \
+  -configuration "$CONFIGURATION" \
   -destination 'platform=macOS' \
   -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
   build
 
-APP="$ROOT/build/DerivedData/Build/Products/Debug/SelectionTranslator.app"
+APP="$ROOT/build/DerivedData/Build/Products/$CONFIGURATION/SelectionTranslator.app"
 IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')}"
 if [ -z "$IDENTITY" ]; then
   IDENTITY="-"
