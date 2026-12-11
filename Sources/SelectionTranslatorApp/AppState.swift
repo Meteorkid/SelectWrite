@@ -149,11 +149,9 @@ final class AppState: ObservableObject {
             forName: NSApplication.didBecomeActiveNotification,
             object: nil,
             queue: .main
-        ) { [weak self] _ in
+        ) { _ in
             Task { @MainActor in
-                guard let self else { return }
-                PermissionAssistant.shared.refresh()
-                self.applyPermissionChanges()
+                PermissionAssistant.shared.recheck()
             }
         }
     }

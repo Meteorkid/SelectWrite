@@ -50,6 +50,43 @@ final class OnboardingStateTests: XCTestCase {
         XCTAssertFalse(OnboardingState.shouldShow(defaults: defaults))
     }
 
+    @MainActor
+    func testPermissionRefreshHandlesGrantAndRevocationIndependently() {
+        var grants: Set<SetupPermission> = [.screenRecording]
+        var monitorUpdates = 0
+        let assistant = PermissionAssistant(readPermissions: { grants }, applyChanges: { monitorUpdates += 1 })
+        XCTAssertEqual(assistant.allowed, [.screenRecording])
+
+        grants.insert(.accessibility)
+        assistant.refresh()
+        XCTAssertEqual(assistant.allowed, [.accessibility, .screenRecording])
+        grants.remove(.screenRecording)
+        assistant.refresh()
+        assistant.refresh()
+        XCTAssertEqual(assistant.allowed, [.accessibility])
+        XCTAssertEqual(monitorUpdates, 1)
+
+        grants.remove(.accessibility)
+        assistant.refresh()
+        XCTAssertTrue(assistant.allowed.isEmpty)
+        XCTAssertEqual(monitorUpdates, 2)
+    }
+
+    @MainActor
+    func testRecheckPicksUpDelayedGrantWithoutAnotherActivation() async {
+        var grants: Set<SetupPermission> = []
+        let updated = expectation(description: "异步授权后更新监听器")
+        let assistant = PermissionAssistant(readPermissions: { grants }, applyChanges: {
+            if grants.contains(.accessibility) { updated.fulfill() }
+        })
+
+        assistant.recheck()
+        XCTAssertTrue(assistant.allowed.isEmpty)
+        grants = [.accessibility, .screenRecording]
+        await fulfillment(of: [updated], timeout: 3)
+        XCTAssertEqual(assistant.allowed, grants)
+    }
+
     func testCodexShortcutRequiresAccessLocalEndpointAndAllowedTarget() {
         var settings = AppSettings()
         var options = WritingOptions()

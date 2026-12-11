@@ -21,13 +21,6 @@ enum SetupPermission: CaseIterable {
         }
     }
 
-    @MainActor func openSettings() {
-        switch self {
-        case .accessibility: Permissions.openAccessibilitySettings()
-        case .screenRecording: Permissions.openScreenRecordingSettings()
-        }
-    }
-
     // Only run in response to the explicit request button in the helper.
     @MainActor func request() {
         switch self {
@@ -39,22 +32,53 @@ enum SetupPermission: CaseIterable {
 
 @MainActor
 final class PermissionAssistant: NSObject, ObservableObject, NSWindowDelegate {
-    static let shared = PermissionAssistant()
-    @Published private(set) var allowed = Set(SetupPermission.allCases.filter(\.granted))
+    static let shared = PermissionAssistant(
+        readPermissions: { Set(SetupPermission.allCases.filter(\.granted)) },
+        applyChanges: { AppState.shared?.applyPermissionChanges() }
+    )
+    @Published private(set) var allowed: Set<SetupPermission>
+    private let readPermissions: () -> Set<SetupPermission>
+    private let applyChanges: () -> Void
+    private var pendingChecks: Task<Void, Never>?
     private var panel: NSPanel?
 
-    func refresh() {
-        let current = Set(SetupPermission.allCases.filter(\.granted))
+    init(readPermissions: @escaping () -> Set<SetupPermission>, applyChanges: @escaping () -> Void) {
+        self.readPermissions = readPermissions
+        self.applyChanges = applyChanges
+        allowed = readPermissions()
+    }
+
+    func refresh(reapplyMonitors: Bool = false) {
+        let current = readPermissions()
+        let trustChanged = current.contains(.accessibility) != allowed.contains(.accessibility)
         if current != allowed { allowed = current }
+        if trustChanged || reapplyMonitors { applyChanges() }
     }
 
     func recheck() {
-        refresh()
-        AppState.shared?.applyPermissionChanges()
+        pendingChecks?.cancel()
+        refresh(reapplyMonitors: true)
+        // 授权弹窗异步返回。置顶窗不会激活应用，在它显示期间继续短时检查。
+        pendingChecks = Task { [weak self] in
+            for attempt in 1...60 {
+                let delay: Duration = attempt == 1 ? .milliseconds(350) : .seconds(1)
+                do { try await Task.sleep(for: delay) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.refresh()
+                if attempt >= 2 && self.panel?.isVisible != true { return }
+            }
+        }
+    }
+
+    func openSettings(for permission: SetupPermission) {
+        switch permission {
+        case .accessibility: Permissions.openAccessibilitySettings()
+        case .screenRecording: Permissions.openScreenRecordingSettings()
+        }
+        recheck()
     }
 
     func open(_ permission: SetupPermission) {
-        refresh()
         panel?.close()
         let root = NSHostingView(rootView: PermissionHelper(permission: permission))
         let size = root.fittingSize
@@ -75,7 +99,7 @@ final class PermissionAssistant: NSObject, ObservableObject, NSWindowDelegate {
             window.setFrameTopLeftPoint(NSPoint(x: frame.minX + 14, y: frame.maxY - 30))
         }
         panel = window
-        permission.openSettings()
+        openSettings(for: permission)
         window.orderFrontRegardless()
     }
 
@@ -106,14 +130,14 @@ private struct PermissionHelper: View {
                 Button("在访达中显示") { ApplicationBundleLink.reveal() }
                     .disabled(ApplicationBundleLink.current == nil)
                 Spacer()
-                Button("打开设置") { permission.openSettings() }
+                Button("打开设置") { assistant.openSettings(for: permission) }
             }
             Divider()
             if assistant.allowed.contains(permission) {
                 Label("已授权，可以关闭此窗口。", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
             } else if checked || requested {
-                Text("暂未检测到权限。请核对应用路径。若系统要求重启，请退出并重新打开这个版本。")
+                Text("暂未检测到权限。若开关已打开，请确认添加的是上方这份应用，再退出并重新打开它。")
                     .foregroundStyle(.secondary)
             } else {
                 Text("仅在 macOS 系统窗口中确认身份。").foregroundStyle(.secondary)
@@ -183,14 +207,22 @@ struct PermissionGuide: View {
                 }
                 .buttonStyle(.bordered)
             }
-            Text(checked
-                 ? "状态已刷新。若已打开开关但仍显示未授权，请核对应用路径，退出后重新打开当前版本。"
-                 : "设置窗口挡住图标时，从置顶小窗拖动。若系统不接受拖放，可点「＋」添加，或从小窗请求权限。")
+            Text(checkHint)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { assistant.refresh() }
+    }
+
+    private var checkHint: String {
+        guard checked else {
+            return "设置窗口挡住图标时，从置顶小窗拖动。若系统不接受拖放，可点「＋」添加，或从小窗请求权限。"
+        }
+        if assistant.allowed.count == SetupPermission.allCases.count {
+            return "当前应用的两项权限均已生效。"
+        }
+        return "若开关已打开，请用「＋」添加上方这份应用，避免选中同名旧版。屏幕录制可能需要退出并重新打开应用。"
     }
 }

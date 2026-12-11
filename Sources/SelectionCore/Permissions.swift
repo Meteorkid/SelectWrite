@@ -6,7 +6,8 @@ import CoreGraphics
 enum Permissions {
     @discardableResult
     static func isAccessibilityTrusted(prompt: Bool = false) -> Bool {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: prompt] as CFDictionary
+        guard prompt else { return AXIsProcessTrusted() }
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         return AXIsProcessTrustedWithOptions(options)
     }
 

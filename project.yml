@@ -52,14 +52,15 @@ targets:
       properties:
         CFBundleDisplayName: 划词智写 SelectWrite
         CFBundleName: SelectWrite
-        CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "17"
+        CFBundleShortVersionString: "1.0.1"
+        CFBundleVersion: "18"
         LSMinimumSystemVersion: "14.0"
         LSUIElement: false
         LSMultipleInstancesProhibited: true
         NSSupportsAutomaticTermination: false
         NSHighResolutionCapable: true
         NSHumanReadableCopyright: "Apache-2.0 · Local-first reading assistant"
+        NSScreenCaptureUsageDescription: "截图翻译和截图识字需要截取你选择的屏幕区域，以便在本机识别文字。"
         SUFeedURL: "https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml"
         SUPublicEDKey: "EMncmQ+lSAoFN/zZs+ntpIzQnrOJjY2iw6wYPRG1wKI="
         SUEnableAutomaticChecks: true
@@ -76,8 +77,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.meteor.SelectionTranslator
         PRODUCT_NAME: SelectionTranslator
         SWIFT_OBJC_BRIDGING_HEADER: Sources/SelectionTranslatorApp/BridgingHeader.h
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "18"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   SelectionTranslatorTests:
