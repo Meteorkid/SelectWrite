@@ -6,9 +6,9 @@
 
 在 Mac 上选中文字，翻译、精读或改写。写代码时，输入一句需求，选择项目目录，就能在本机整理出一份可以交给 Codex 的任务稿。
 
-**v1.0.1 · build 18**　macOS 14+ · Apple Silicon · Apache-2.0
+**v1.0.2 · build 19**　macOS 14+ · Apple Silicon · Apache-2.0
 
-[下载 Mac 版](https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.1/SelectWrite-1.0.1.zip) · [所有版本](https://github.com/Meteorkid/SelectWrite/releases) · [更新说明](docs/release-notes-1.0.1.md) · [隐私说明](PRIVACY.md)
+[下载 Mac 版](https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.2/SelectWrite-1.0.2.zip) · [所有版本](https://github.com/Meteorkid/SelectWrite/releases) · [更新说明](docs/release-notes-1.0.2.md) · [隐私说明](PRIVACY.md)
 
 ## 先试一句需求
 
@@ -23,7 +23,7 @@
 
 ## 安装与升级
 
-下载并解压 `SelectWrite-1.0.1.zip`，退出旧版，把应用放入「应用程序」后打开。请先确定安装位置再授权。本版本采用本地 ad hoc 签名，未经 Apple 公证。若 macOS 阻止启动，可以核对发布来源后从源码构建。
+下载并解压 `SelectWrite-1.0.2.zip`，退出旧版，把应用放入「应用程序」后打开。请先确定安装位置再授权。本版本采用本地 ad hoc 签名，未经 Apple 公证。若 macOS 阻止启动，可以核对发布来源后从源码构建。
 
 SelectWrite 原名 SelectionTranslator。为兼容旧版，应用包仍叫 `SelectionTranslator.app`，沿用原应用标识 `com.meteor.SelectionTranslator`、数据目录、钥匙串服务和 `selectiontranslator://` 协议。旧用户可从菜单栏选择「配置向导…」查看新功能。如果系统要求，请为新版本重新确认权限。
 
