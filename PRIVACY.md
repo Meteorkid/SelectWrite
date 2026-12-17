@@ -1,6 +1,6 @@
 # 隐私说明
 
-生效日期：2026-12-10
+生效日期：2026-12-17
 
 划词智写（原 SelectionTranslator）是一个本地优先的 macOS 菜单栏工具。它没有自有云端账户系统，也不会把历史记录、生词本或设置上传到本项目自己的服务器。
 
@@ -12,9 +12,10 @@
 - `~/Library/Application Support/SelectionTranslator/profiles.json`：本地账户名称与头像标识；文件权限 `0600`。整个 `SelectionTranslator` 数据目录权限为 `0700`。
 - `~/Library/Application Support/SelectionTranslator/document-context-<account-uuid>.enc`：你主动粘贴或从 PDF 导入的整篇文章上下文；AES-GCM 加密保存，文件权限 `0600`。
 - `~/Library/Preferences/SelectionTranslator.settings`：外观、快捷键、模型地址、上下文长度等设置。
-- Keychain（service `com.meteor.SelectionTranslator`）：`apiKey` 保存你填写的模型 API Key；`documentContextKey` 保存上下文加密密钥；`historyEncryptionKey` 保存历史字段加密密钥（均为 256 位，只在本机）。
+- Keychain（service `com.meteor.SelectionTranslator`）：`apiKey` 保存你填写的模型 API Key；`documentContextKey` 保存上下文加密密钥；`historyEncryptionKey` 保存历史字段加密密钥（均为 256 位，只在本机）；`softwareLicenseDeviceToken` 保存官方构建激活后授权服务返回的本机设备令牌。激活码本身不保存在本机。
+- 官方构建的试用与激活状态（试用开始日期、授权租约、随机生成的设备标识）保存在本机偏好设置中。设备标识是随机 UUID，不是硬件序列号。
 
-卸载 App 不会自动删除上述数据。你可以手动删除 `Application Support/SelectionTranslator` 目录，并在「钥匙串访问」里删除 service `com.meteor.SelectionTranslator` 下的 `apiKey`、`documentContextKey` 与 `historyEncryptionKey`。
+卸载 App 不会自动删除上述数据。你可以手动删除 `Application Support/SelectionTranslator` 目录，并在「钥匙串访问」里删除 service `com.meteor.SelectionTranslator` 下的 `apiKey`、`documentContextKey`、`historyEncryptionKey` 与 `softwareLicenseDeviceToken`。
 
 ## 可选阅读、写作与编程功能
 
@@ -35,6 +36,7 @@
 3. **你使用 AnkiConnect**：只连接你填写的本机或局域网 Anki 地址，用于发送生词卡片。
 4. **Sparkle 检查更新**：App 会向 `https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml` 请求版本信息；下载更新前会用 EdDSA 公钥验证签名。该请求不包含翻译内容、历史或 API Key。
 5. **阅读、写作与编程功能**按上节说明访问模型服务。
+6. **官方构建试用与激活**：当你在「设置 → 数据与权限 → 官方构建与激活」同步试用、输入激活码激活、刷新状态或解绑设备时，App 会向授权服务（默认 `https://www.imagentx.top`，可由构建配置覆盖）发送产品标识、随机生成的设备标识、设备名称，以及激活时你输入的激活码；刷新与解绑时发送本机设备令牌。已激活时每天最多自动刷新一次。试用或激活到期不会删除本地数据。自行从源码编译的版本不受激活限制。授权请求不包含翻译内容、历史、生词本或模型 API Key。
 
 默认不包含分析 SDK、崩溃上报、广告 SDK，也不做使用行为埋点。
 
