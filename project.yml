@@ -61,6 +61,7 @@ targets:
         NSHighResolutionCapable: true
         NSHumanReadableCopyright: "Apache-2.0 · Local-first reading assistant"
         NSScreenCaptureUsageDescription: "截图翻译和截图识字需要截取你选择的屏幕区域，以便在本机识别文字。"
+        SoftwareLicenseBaseURL: "https://www.imagentx.top"
         SUFeedURL: "https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml"
         SUPublicEDKey: "EMncmQ+lSAoFN/zZs+ntpIzQnrOJjY2iw6wYPRG1wKI="
         SUEnableAutomaticChecks: true

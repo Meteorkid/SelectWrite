@@ -56,6 +56,8 @@
 	<true/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml</string>
+	<key>SoftwareLicenseBaseURL</key>
+	<string>https://www.imagentx.top</string>
 	<key>SUPublicEDKey</key>
 	<string>EMncmQ+lSAoFN/zZs+ntpIzQnrOJjY2iw6wYPRG1wKI=</string>
 	<key>SUScheduledCheckInterval</key>

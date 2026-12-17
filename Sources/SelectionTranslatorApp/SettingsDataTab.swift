@@ -175,6 +175,97 @@ extension SettingsView {
             }
 
             Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: licenseStore.status.isActivated
+                            ? "checkmark.seal.fill" : "key.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(licenseStore.status.isActivated ? .green : .secondary)
+                        Text(licenseStore.statusTitle)
+                            .font(.system(size: 13, weight: .semibold))
+                        if licenseStore.isBusy {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    Text(licenseStore.statusDetail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("SelectWrite 采用 Apache-2.0 开源，随 Mac 桌面效率包免费附赠。激活用于确认官方构建与支持权益，最多绑定 \(SoftwareLicenseConfig.maxDevices) 台设备，可解绑换机；自行从源码编译不受激活限制。试用或激活到期都不会删除历史、生词本和设置。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if !licenseStore.hasActivation {
+                    HStack(spacing: 8) {
+                        TextField("输入激活码", text: $licenseCode)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12, design: .monospaced))
+                            .autocorrectionDisabled()
+                            .onSubmit { activateLicense() }
+                        Button("激活") { activateLicense() }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .disabled(
+                                licenseStore.isBusy
+                                    || licenseCode.trimmingCharacters(
+                                        in: .whitespacesAndNewlines
+                                    ).isEmpty
+                            )
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    if licenseStore.hasActivation {
+                        Button("刷新状态") {
+                            Task { await licenseStore.refresh() }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(licenseStore.isBusy)
+
+                        Button("解绑这台设备") {
+                            showingLicenseDeactivateConfirmation = true
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(licenseStore.isBusy)
+                    } else {
+                        Button("同步 7 天试用") {
+                            Task { await licenseStore.syncTrial() }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(licenseStore.isBusy)
+                    }
+                    Spacer()
+                }
+                .confirmationDialog(
+                    "解绑这台设备？",
+                    isPresented: $showingLicenseDeactivateConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("解绑", role: .destructive) {
+                        Task { await licenseStore.deactivate() }
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text("解绑后这台设备释放一个激活名额，可在另一台设备激活。本地历史、生词本和设置都会保留。")
+                }
+
+                if let message = licenseStore.message {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } header: {
+                STSectionHeader(title: "官方构建与激活", systemImage: "key.fill")
+            }
+
+            Section {
                 HStack(spacing: 8) {
                     Button("检查更新") { onCheckForUpdates() }
                         .buttonStyle(.bordered)
@@ -245,6 +336,17 @@ extension SettingsView {
 
         }
         .stFormSurface()
+    }
+
+    private func activateLicense() {
+        let code = licenseCode
+        Task {
+            if await licenseStore.activate(code: code) {
+                // The code itself is never stored; clear the field once the
+                // server has accepted it.
+                licenseCode = ""
+            }
+        }
     }
 
     private var addableApps: [RunningAppOption] {

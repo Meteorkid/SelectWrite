@@ -48,6 +48,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             AppState.shared?.startUpdater()
         }
 
+        // Start the official-build 7-day trial clock on first launch and
+        // silently refresh an existing activation at most once a day.
+        // This never blocks features or touches local data.
+        if environment["XCTestConfigurationFilePath"] == nil {
+            Task { @MainActor in
+                SoftwareLicenseStore.shared.load()
+            }
+        }
+
         if environment["ST_OPEN_SETTINGS"] == "1" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                 AppState.shared?.openSettings()

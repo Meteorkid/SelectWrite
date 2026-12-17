@@ -82,6 +82,9 @@ struct SettingsView: View {
     @State var documentSaveTask: Task<Void, Never>?
     @State var apiKeySaveTask: Task<Void, Never>?
     @StateObject var launchAtLogin = LaunchAtLoginController()
+    @StateObject var licenseStore = SoftwareLicenseStore.shared
+    @State var licenseCode = ""
+    @State var showingLicenseDeactivateConfirmation = false
     @FocusState var contextFocused: Bool
     @Environment(\.stAppearance) var stAppearance
 
@@ -152,6 +155,7 @@ struct SettingsView: View {
             loadDocumentContext()
             loadAPIKey()
             launchAtLogin.refresh()
+            licenseStore.load()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin.refresh()
