@@ -5,7 +5,7 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <title>SelectWrite</title>
         <item>
             <title>1.0.2</title>
-            <pubDate>Thu, 17 Dec 2026 11:40:12 +0000</pubDate>
+            <pubDate>Thu, 17 Dec 2026 12:27:36 +0000</pubDate>
             <sparkle:version>19</sparkle:version>
             <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
@@ -15,7 +15,7 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:informationalUpdate>
                 <sparkle:belowVersion>8</sparkle:belowVersion>
             </sparkle:informationalUpdate>
-            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.2/SelectWrite-1.0.2.zip" length="5886419" type="application/octet-stream" sparkle:edSignature="1CKeqCKxsawsNmxKMqkCILbdjfNmHIpPjc0tPZuz1GN25bD3uDhHfjiMOHIZ8z92z1co125b5/3dNXDpCPYlCw=="></enclosure>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.2/SelectWrite-1.0.2.zip" length="5847957" type="application/octet-stream" sparkle:edSignature="9Wt+wE9B9lNAABgx/nZ6XIJ3wufP8CohcbIuooqPaVAKXa4Z9d8jmQVIS1Y8uOZfyibSwuQMQjI+N/cPw/9ACw=="></enclosure>
         </item>
         <item>
             <title>1.0.1</title>
@@ -117,6 +117,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: lWofLN1pj7rhgriAM0iF3fnevtbvM+1iQr7AP/a2svgr6zygrDBNbN6XmQpWyO9jmVWHpNrGkya600MpUDV7Bw==
+edSignature: yqQRUWF4pBMH00ewid7xEVNh+MxPM6YlL2oYjNKcREsjI6tKJyUbCFowysxwZzFSryJIgdVh3s8k17Sr4TKMAw==
 length: 9191
 -->
