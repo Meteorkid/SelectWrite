@@ -34,6 +34,41 @@ final class ApplicationDragSourceTests: XCTestCase {
         XCTAssertTrue(ApplicationBundleLink.operations(for: .withinApplication).isEmpty)
     }
 
+    func testBundleIconMatchesDragPayload() throws {
+        let root = try temporaryFolder()
+        let app = root.appendingPathComponent("SelectWrite.app", isDirectory: true)
+        try makeBundle(at: app, packageType: "APPL")
+
+        let displayName = ApplicationBundleLink.displayName(for: app)
+        XCTAssertFalse(displayName.isEmpty)
+        let bundleInfo = try XCTUnwrap(Bundle(url: app)?.infoDictionary)
+        if let name = bundleInfo["CFBundleDisplayName"] as? String, !name.isEmpty {
+            XCTAssertEqual(displayName, name)
+        } else if let name = bundleInfo["CFBundleName"] as? String, !name.isEmpty {
+            XCTAssertEqual(displayName, name)
+        } else {
+            XCTAssertEqual(displayName, "SelectWrite")
+        }
+
+        XCTAssertNotNil(ApplicationBundleLink.icon(for: app))
+        let file = root.appendingPathComponent("NotAnApp.app")
+        try Data().write(to: file)
+        XCTAssertNil(ApplicationBundleLink.icon(for: file))
+    }
+
+    func testDragPreviewUsesNamedCardAtLogicalSize() throws {
+        let root = try temporaryFolder()
+        let app = root.appendingPathComponent("SelectWrite.app", isDirectory: true)
+        try makeBundle(at: app, packageType: "APPL")
+
+        let image = try XCTUnwrap(ApplicationBundleLink.draggingImage(for: app, scale: 2))
+        XCTAssertEqual(image.size, CGSize(width: 188, height: 58))
+        let representation = try XCTUnwrap(image.representations.first as? NSBitmapImageRep)
+        XCTAssertEqual(representation.pixelsWide, 376)
+        XCTAssertEqual(representation.pixelsHigh, 116)
+        XCTAssertNil(ApplicationBundleLink.draggingImage(for: root))
+    }
+
     private func temporaryFolder() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

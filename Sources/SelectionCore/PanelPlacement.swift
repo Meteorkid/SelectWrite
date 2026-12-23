@@ -48,4 +48,49 @@ enum PanelPlacement {
         let y = min(max(fallback.y - size.height - 16, minY), maxY)
         return CGPoint(x: x, y: y)
     }
+
+    /// Placement for the small floating translate button. Unlike the full
+    /// translation panel, the button is centred under the selection word and
+    /// uses a tighter margin so it can hug the text.
+    static func iconOrigin(
+        for size: CGSize,
+        anchor: CGRect?,
+        fallback: CGPoint,
+        visibleFrame: CGRect,
+        gap: CGFloat = 10,
+        margin: CGFloat = 6
+    ) -> CGPoint {
+        let minX = visibleFrame.minX + margin
+        let maxX = visibleFrame.maxX - size.width - margin
+        let minY = visibleFrame.minY + margin
+        let maxY = visibleFrame.maxY - size.height - margin
+
+        guard maxX >= minX, maxY >= minY else {
+            return CGPoint(x: visibleFrame.minX, y: visibleFrame.minY)
+        }
+
+        if let anchor, anchor.width > 1, anchor.height > 1 {
+            let centered = anchor.midX - size.width / 2
+            let x = min(max(centered, minX), maxX)
+            let below = anchor.minY - size.height - gap
+            if below >= minY {
+                return CGPoint(x: x, y: min(below, maxY))
+            }
+
+            let above = anchor.maxY + gap
+            if above <= maxY {
+                return CGPoint(x: x, y: max(above, minY))
+            }
+
+            // A very tall selection leaves no room on either side. Pick the
+            // side with more space instead of always pinning to the bottom.
+            let roomBelow = anchor.minY - visibleFrame.minY
+            let roomAbove = visibleFrame.maxY - anchor.maxY
+            return CGPoint(x: x, y: roomBelow >= roomAbove ? minY : maxY)
+        }
+
+        let x = min(max(fallback.x + 12, minX), maxX)
+        let y = min(max(fallback.y - size.height - 10, minY), maxY)
+        return CGPoint(x: x, y: y)
+    }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 private struct RunningAppOption: Identifiable {
     let id: String
@@ -149,22 +150,33 @@ extension SettingsView {
                     }
                 }
 
-                Menu {
-                    if addableApps.isEmpty {
-                        Text("没有可添加的前台 App")
-                    } else {
-                        ForEach(addableApps) { app in
-                            Button(app.name) {
-                                guard !store.settings.excludedBundleIDs.contains(app.id) else { return }
-                                store.settings.excludedBundleIDs.append(app.id)
+                HStack(spacing: 8) {
+                    Menu {
+                        if addableApps.isEmpty {
+                            Text("没有可添加的正在运行 App")
+                        } else {
+                            ForEach(addableApps) { app in
+                                Button(app.name) {
+                                    guard !store.settings.excludedBundleIDs.contains(app.id) else { return }
+                                    store.settings.excludedBundleIDs.append(app.id)
+                                }
                             }
                         }
+                    } label: {
+                        Label("添加正在运行的 App", systemImage: "plus")
                     }
-                } label: {
-                    Label("添加正在运行的 App", systemImage: "plus")
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    Button {
+                        chooseAppsToExclude()
+                    } label: {
+                        Label("选择应用…", systemImage: "folder")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("从“应用程序”或任意位置选择未运行的应用")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
 
                 Text("排除后鼠标划词不出现“译”图标，快捷键也会提示已排除；剪贴板、输入翻译和截图 OCR 不受影响。")
                     .font(.caption)
@@ -367,9 +379,40 @@ extension SettingsView {
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
+    private func chooseAppsToExclude() {
+        let panel = NSOpenPanel()
+        panel.title = "选择要排除的 App"
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.begin { response in
+            guard response == .OK else { return }
+            let ownBundleID = Bundle.main.bundleIdentifier?.lowercased()
+            for url in panel.urls {
+                guard let id = Bundle(url: url)?.bundleIdentifier, !id.isEmpty,
+                      id.lowercased() != ownBundleID,
+                      !store.settings.excludedBundleIDs.contains(id) else { continue }
+                store.settings.excludedBundleIDs.append(id)
+            }
+        }
+    }
+
     private func appDisplayName(for bundleID: String) -> String {
-        NSWorkspace.shared.runningApplications
-            .first { $0.bundleIdentifier == bundleID }?
-            .localizedName ?? bundleID
+        if let running = NSWorkspace.shared.runningApplications
+            .first(where: { $0.bundleIdentifier == bundleID })?
+            .localizedName, !running.isEmpty {
+            return running
+        }
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
+           let bundle = Bundle(url: url) {
+            let displayName = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            let bundleName = bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            if let name = displayName, !name.isEmpty { return name }
+            if let name = bundleName, !name.isEmpty { return name }
+            return url.deletingPathExtension().lastPathComponent
+        }
+        return bundleID
     }
 }

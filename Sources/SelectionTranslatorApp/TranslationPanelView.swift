@@ -28,13 +28,7 @@ struct TranslationPanelView: View {
 
     private var header: some View {
         HStack(spacing: 11) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.10))
-                Image(systemName: "character.bubble")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-            }
+            STBrandMark(size: 26)
             .frame(width: 30, height: 30)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -567,7 +561,7 @@ struct PermissionPanelView: View {
                 .padding(.top, 15)
 
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("打开系统设置后，把置顶小窗中的应用拖到权限列表，并打开开关。已有此项时可直接开启。")
+                    Text(grantHint)
                         .font(.system(size: 12))
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -606,5 +600,12 @@ struct PermissionPanelView: View {
             }
         }
         .frame(width: 480, height: 250)
+    }
+
+    private var grantHint: String {
+        if PermissionGrantPolicy.current == .plusButtonOnly {
+            return "点「打开系统设置」后，按置顶小窗提示操作：在列表左下角点「＋」选择本应用并确认。已有此项时可直接开启。"
+        }
+        return "点「打开系统设置」后，按住置顶小窗里的应用图标，拖到权限列表，再打开开关。已有此项时可直接开启。"
     }
 }

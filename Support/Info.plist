@@ -17,7 +17,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.2</string>
+	<string>1.0.6</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -30,7 +30,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>19</string>
+	<string>23</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSMultipleInstancesProhibited</key>
@@ -56,11 +56,11 @@
 	<true/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml</string>
-	<key>SoftwareLicenseBaseURL</key>
-	<string>https://www.imagentx.top</string>
 	<key>SUPublicEDKey</key>
 	<string>EMncmQ+lSAoFN/zZs+ntpIzQnrOJjY2iw6wYPRG1wKI=</string>
 	<key>SUScheduledCheckInterval</key>
 	<integer>86400</integer>
+	<key>SoftwareLicenseBaseURL</key>
+	<string>https://www.imagentx.top</string>
 </dict>
 </plist>

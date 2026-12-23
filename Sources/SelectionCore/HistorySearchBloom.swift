@@ -85,25 +85,53 @@ enum HistorySearchBloom {
         return Array(grams)
     }
 
+    /// HMAC digests for a query's grams, computed once per search rather than
+    /// once per candidate row. Full-history searches can probe tens of
+    /// thousands of filters, so repeating HMAC-SHA256 inside the row loop was
+    /// the dominant cost of a rare-term query.
+    struct QueryHash {
+        let first: UInt64
+        let second: UInt64
+    }
+
+    /// Returns the precomputed digests for `grams`. If the cipher cannot
+    /// produce a digest, returns `nil` so the caller treats every row as a
+    /// possible match rather than hiding results.
+    static func queryHashes(
+        for grams: [String],
+        cipher: HistoryCipher
+    ) -> [QueryHash]? {
+        var hashes: [QueryHash] = []
+        hashes.reserveCapacity(grams.count)
+        for gram in grams {
+            guard let digest = cipher.blindIndexDigest(for: gram),
+                  digest.count >= 16 else {
+                return nil
+            }
+            hashes.append(
+                QueryHash(
+                    first: word(from: digest, offset: 0),
+                    second: word(from: digest, offset: 8) | 1
+                )
+            )
+        }
+        return hashes
+    }
+
     /// Returns `true` when the filter may contain every query gram. A missing
     /// or malformed filter is treated as a possible match so an interrupted
     /// backfill cannot hide a record; the caller decrypts and verifies it.
     static func mightContain(
         blob: Data?,
-        grams: [String],
-        cipher: HistoryCipher
+        hashes: [QueryHash]?
     ) -> Bool {
         guard let blob, isValid(blob) else { return true }
+        guard let hashes else { return true }
         let bitCount = blob.count * 8
-        for gram in grams {
-            guard let digest = cipher.blindIndexDigest(for: gram) else {
-                return true
-            }
-            let first = word(from: digest, offset: 0)
-            let second = word(from: digest, offset: 8) | 1
+        for hash in hashes {
             for index in 0..<hashCount {
                 let position = Int(
-                    (first &+ UInt64(index) &* second) % UInt64(bitCount)
+                    (hash.first &+ UInt64(index) &* hash.second) % UInt64(bitCount)
                 )
                 let mask = UInt8(1 << (position & 7))
                 if blob[position >> 3] & mask == 0 {

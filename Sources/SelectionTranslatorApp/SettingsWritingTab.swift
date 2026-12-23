@@ -8,18 +8,36 @@ struct SettingsWritingTab: View {
     @ObservedObject var writing: WritingSettings
     @ObservedObject private var assistant = PermissionAssistant.shared
 
+    private var permissionHint: String {
+        if PermissionGrantPolicy.current == .plusButtonOnly {
+            return "划词、替换和补全需要系统权限。打开设置后，在列表左下角点「＋」选择本应用并确认。"
+        }
+        return "划词、替换和补全需要辅助功能。打开设置后，从置顶小窗拖入应用。"
+    }
+
     var body: some View {
         Form {
             if !assistant.allowed.contains(.accessibility) {
                 Section {
                     HStack {
-                        Text("划词、替换和补全需要辅助功能。打开设置后，从置顶小窗拖入应用。")
+                        Text(permissionHint)
                             .font(.callout)
                         Spacer()
-                        Button("打开辅助功能设置") { assistant.open(.accessibility) }
+                        Button("打开权限设置") { assistant.open(.accessibility) }
                     }
                 }
             }
+            Section {
+                Toggle("阅读动作", isOn: $store.settings.features.showReadingActions)
+                hint("划词操作栏中的「阅读」分组：术语解释、论文精读。")
+                Toggle("写作动作", isOn: $store.settings.features.showWritingActions)
+                hint("划词操作栏中的「写作」分组：润色、改写。")
+                Toggle("编程与 Codex 任务", isOn: $store.settings.features.showCodingFeatures)
+                hint("关闭后会隐藏菜单栏的「生成 Codex 任务…」、划词操作栏的「Codex 任务」和编程动作，并停用项目上下文与 Tab 补全。已保存的配置会保留，重新打开即可恢复。")
+            } header: {
+                STSectionHeader(title: "常用功能", systemImage: "switch.2")
+            }
+
             Section {
                 Toggle("划词后显示操作栏", isOn: Binding(
                     get: { writing.options.menuEnabled && store.settings.enableMouseSelection },
@@ -29,28 +47,39 @@ struct SettingsWritingTab: View {
                     }
                 ))
                 hint("保留翻译和悬停查词。开启后，鼠标划词先显示操作栏，暂停划词自动翻译。")
-                hint("「Codex 任务」先在本机生成，其他 AI 动作会将选中文字和指令发给当前模型（\(store.settings.model)）。")
+                if store.settings.features.showCodingFeatures {
+                    hint("「Codex 任务」先在本机生成，其他 AI 动作会将选中文字和指令发给当前模型（\(store.settings.model)）。")
+                }
             } header: {
                 STSectionHeader(title: "划词操作栏", systemImage: "text.cursor")
             }
 
             Section {
-                HStack {
-                    Text("一句话生成可编辑的开发任务。")
-                    Spacer()
-                    Button("打开 Codex 任务…") { AppState.shared?.openCodexTask() }
+                if store.settings.features.showCodingFeatures {
+                    HStack {
+                        Text("一句话生成可编辑的开发任务。")
+                        Spacer()
+                        Button("打开 Codex 任务…") { AppState.shared?.openCodexTask() }
+                    }
                 }
-                ForEach([WritingGroup.reading, .writing, .coding], id: \.rawValue) { group in
-                    LabeledContent(group.rawValue) {
-                        Text(WritingAction.builtIns.filter { $0.group == group }.map(\.title).joined(separator: " · "))
-                            .foregroundStyle(.secondary)
+                let groups = visibleBuiltInGroups
+                if groups.isEmpty {
+                    hint("内置动作已全部隐藏，可在上方「常用功能」中重新开启。")
+                } else {
+                    ForEach(groups, id: \.rawValue) { group in
+                        LabeledContent(group.rawValue) {
+                            Text(WritingAction.builtIns.filter { $0.group == group }.map(\.title).joined(separator: " · "))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             } header: {
                 STSectionHeader(title: "内置动作", systemImage: "sparkles")
             }
 
-            projectSection
+            if store.settings.features.showCodingFeatures {
+                projectSection
+            }
             Section {
                 ForEach($writing.options.actions) { $action in
                     actionEditor($action)
@@ -68,9 +97,15 @@ struct SettingsWritingTab: View {
                 STSectionHeader(title: "自定义动作", systemImage: "wand.and.stars")
             }
 
-            completionSection
+            if store.settings.features.showCodingFeatures {
+                completionSection
+            }
         }
         .stFormSurface()
+    }
+
+    private var visibleBuiltInGroups: [WritingGroup] {
+        [WritingGroup.reading, .writing, .coding].filter { store.settings.features.allows($0) }
     }
 
     private func actionEditor(_ action: Binding<WritingAction>) -> some View {

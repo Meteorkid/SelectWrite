@@ -4,6 +4,20 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SelectWrite</title>
         <item>
+            <title>1.0.6</title>
+            <pubDate>Wed, 23 Dec 2026 13:55:48 +0000</pubDate>
+            <sparkle:version>23</sparkle:version>
+            <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <sparkle:releaseNotesLink>https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.6/SelectWrite-1.0.6.md</sparkle:releaseNotesLink>
+            <link>https://github.com/Meteorkid/SelectWrite/releases/tag/v1.0.6</link>
+            <sparkle:informationalUpdate>
+                <sparkle:belowVersion>8</sparkle:belowVersion>
+            </sparkle:informationalUpdate>
+            <enclosure url="https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.6/SelectWrite-1.0.6.zip" length="5956109" type="application/octet-stream" sparkle:edSignature="0wOVCHjlYovs4boaCJWTJqne+jI88LwgoEUU95Ll+pAY0ClC6oDbK1u+yl/gyoNrDOh24hT9hUlEsXxY3iCLDQ=="></enclosure>
+        </item>
+        <item>
             <title>1.0.2</title>
             <pubDate>Thu, 17 Dec 2026 12:27:36 +0000</pubDate>
             <sparkle:version>19</sparkle:version>
@@ -117,6 +131,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: yqQRUWF4pBMH00ewid7xEVNh+MxPM6YlL2oYjNKcREsjI6tKJyUbCFowysxwZzFSryJIgdVh3s8k17Sr4TKMAw==
-length: 9191
+edSignature: T4+8B6BN0omQ262axaJWUgNyQyUx3ySnYwjQoZ5QsHjYXzDXu19TX+3bD5oPQ2r6s8tdkGT8OwstKHTvAowWDg==
+length: 10276
 -->

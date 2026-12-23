@@ -44,8 +44,10 @@ private struct MenuBarContent: View {
         Button("输入翻译…（\(settings.settings.hotkeys.input.display)）") {
             appState.openInput()
         }
-        Button("生成 Codex 任务…") {
-            appState.openCodexTask()
+        if settings.settings.features.showCodingFeatures {
+            Button("生成 Codex 任务…") {
+                appState.openCodexTask()
+            }
         }
         Button("截图 OCR（\(settings.settings.hotkeys.ocr.display)）") {
             appState.translateOCR()

@@ -6,9 +6,9 @@
 
 在 Mac 上选中文字，翻译、精读或改写。写代码时，输入一句需求，选择项目目录，就能在本机整理出一份可以交给 Codex 的任务稿。
 
-**v1.0.2 · build 19**　macOS 14+ · Apple Silicon · Apache-2.0
+**v1.0.6 · build 23**　macOS 14+ · Apple Silicon · Apache-2.0
 
-[下载 Mac 版](https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.2/SelectWrite-1.0.2.zip) · [所有版本](https://github.com/Meteorkid/SelectWrite/releases) · [更新说明](docs/release-notes-1.0.2.md) · [隐私说明](PRIVACY.md)
+[下载 Mac 版](https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.6/SelectWrite-1.0.6.zip) · [所有版本](https://github.com/Meteorkid/SelectWrite/releases) · [更新说明](docs/release-notes-1.0.6.md) · [隐私说明](PRIVACY.md)
 
 ## 先试一句需求
 
@@ -23,7 +23,7 @@
 
 ## 安装与升级
 
-下载并解压 `SelectWrite-1.0.2.zip`，退出旧版，把应用放入「应用程序」后打开。请先确定安装位置再授权。本版本采用本地 ad hoc 签名，未经 Apple 公证。若 macOS 阻止启动，可以核对发布来源后从源码构建。
+下载并解压 `SelectWrite-1.0.6.zip`，退出旧版，把应用放入「应用程序」后打开。请先确定安装位置再授权。本版本使用 Apple Development 证书签名，未经 Apple 公证。若 macOS 阻止启动，可以核对发布来源后从源码构建。
 
 SelectWrite 原名 SelectionTranslator。为兼容旧版，应用包仍叫 `SelectionTranslator.app`，沿用原应用标识 `com.meteor.SelectionTranslator`、数据目录、钥匙串服务和 `selectiontranslator://` 协议。旧用户可从菜单栏选择「配置向导…」查看新功能。如果系统要求，请为新版本重新确认权限。
 
@@ -35,9 +35,12 @@ SelectWrite 原名 SelectionTranslator。为兼容旧版，应用包仍叫 `Sele
 | 划词、悬停取词、原位替换、Tab 补全 | 辅助功能 |
 | 截图翻译、静默 OCR | 屏幕录制 |
 
-在向导或「设置 → 数据与权限」点对应的设置按钮。**按住置顶小窗虚线框中的应用，拖入系统权限列表**，打开同名开关并按系统提示确认身份。列表中已有该应用时，可直接开启。
+在向导或「设置 → 数据与权限」点对应的设置按钮。
 
-如果开关已经打开，应用仍显示「未授权」，点「在访达中显示」定位当前运行的应用，再用系统列表里的「＋」添加这一份，避免选中同名旧版。回到向导后会自动检查，也可以点「重新检查」。如系统要求重启，请退出并重新打开这一份应用。
+- **macOS 27.3 及以上：** 打开的是「隐私与安全性 → 系统与 App 保护覆盖」等新列表。点列表左下角「＋」，选择本应用并按系统提示确认（有开关时再打开）。浮窗会自动停靠在该列表左侧或右侧。
+- **macOS 27.3 以下：** **按住置顶小窗虚线框中的应用，拖入系统权限列表**，打开同名开关并按系统提示确认身份。列表中已有该应用时，可直接开启。
+
+如果已经确认过，应用仍显示「未授权」，点「在访达中显示」定位当前运行的应用，再用系统列表里的「＋」添加或重新选择这一份，避免选中同名旧版。回到向导后会自动检查，也可以点「重新检查」。如系统要求重启，请退出并重新打开这一份应用。
 
 ### 第 2 步　选择模型
 
@@ -48,6 +51,8 @@ SelectWrite 原名 SelectionTranslator。为兼容旧版，应用包仍叫 `Sele
 ### 第 3 步　划词、替换和补全
 
 在「设置 → AI 助手」开启「划词后显示操作栏」。拖选一段文字，选择需要的动作。开启操作栏会暂停划词后立即翻译，关闭后可恢复原来的划词方式。
+
+同一页面的「常用功能」可以隐藏阅读动作、写作动作或「编程与 Codex 任务」。关闭「编程与 Codex 任务」后，菜单栏的「生成 Codex 任务…」、划词操作栏的「Codex 任务」和编程动作、项目上下文与 Tab 补全都会隐藏并停用；已保存的配置会保留，重新打开即可恢复。
 
 | 入口 | 可以做什么 |
 | --- | --- |

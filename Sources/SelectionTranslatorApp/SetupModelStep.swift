@@ -15,7 +15,9 @@ struct SetupModelStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("这一步可以跳过。菜单栏的「生成 Codex 任务」在本机运行，无需模型或 API Key。")
+            Text(store.settings.features.showCodingFeatures
+                ? "这一步可以跳过。菜单栏的「生成 Codex 任务」在本机运行，无需模型或 API Key。"
+                : "这一步可以跳过。输入翻译、剪贴板翻译和系统词典无需模型或 API Key。")
                 .fixedSize(horizontal: false, vertical: true)
 
             STPanelSurface {

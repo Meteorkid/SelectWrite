@@ -67,6 +67,10 @@ extension SettingsView {
                         providerCard(preset)
                     }
                 }
+                Text("点击其他服务会填入它的默认地址和模型；再次点击当前服务不会覆盖你已经修改的内容。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } header: {
                 STSectionHeader(title: "常用服务", systemImage: "square.stack.3d.up")
             }
@@ -112,6 +116,11 @@ extension SettingsView {
                                 .font(.caption)
                                 .foregroundStyle(.red)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .frame(width: 300, alignment: .leading)
+                        } else if let apiKeySavedNote {
+                            Label(apiKeySavedNote, systemImage: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                                 .frame(width: 300, alignment: .leading)
                         }
                     }
@@ -246,8 +255,7 @@ extension SettingsView {
                     }
                 }
 
-                Toggle("选中后立即翻译（跳过浮标）", isOn: $store.settings.autoTranslateOnSelection)
-                    .disabled(!store.settings.enableMouseSelection)
+                AutoTranslateRow(store: store, writing: WritingSettings.shared)
 
                 Toggle("连按两次 Control 翻译当前选区", isOn: $store.settings.enableDoubleControlTranslate)
                     .disabled(!store.settings.enableMouseSelection)
@@ -330,6 +338,9 @@ extension SettingsView {
         let isSelected = store.settings.providerName == preset.name
 
         return Button {
+            // Clicking the already-selected card must not silently overwrite
+            // a custom URL or model that the user just typed.
+            guard !isSelected else { return }
             apply(preset)
         } label: {
             HStack(alignment: .top, spacing: 9) {
@@ -439,6 +450,26 @@ extension SettingsView {
     func refreshOllama() {
         Task { @MainActor in
             ollamaModels = (try? await LocalOllama.models()) ?? []
+        }
+    }
+}
+
+
+private struct AutoTranslateRow: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var writing: WritingSettings
+
+    var body: some View {
+        let actionBarActive = writing.options.menuEnabled && store.settings.enableMouseSelection
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle("选中后立即翻译（跳过浮标）", isOn: $store.settings.autoTranslateOnSelection)
+                .disabled(!store.settings.enableMouseSelection || actionBarActive)
+            if actionBarActive {
+                Text("已开启「划词后显示操作栏」：划词会先显示操作栏，立即翻译暂不生效。可在「AI 助手」关闭操作栏。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

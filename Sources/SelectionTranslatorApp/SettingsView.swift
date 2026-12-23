@@ -1,6 +1,10 @@
 import SwiftUI
 import AppKit
 
+private enum SettingsDefaultsKey {
+    static let lastTab = "SelectionTranslator.settings.lastTab"
+}
+
 private enum SettingsTab: String, CaseIterable, Identifiable {
     case account
     case translation
@@ -47,9 +51,15 @@ struct SettingsView: View {
     @State var apiKey = ""
     @State var apiKeyLoaded = false
     @State var apiKeyError: String?
+    @State var apiKeySavedNote: String?
+    @State var apiKeyPersisted = ""
     @State var showKey = false
     @State private var selectedTab: SettingsTab = {
         if let raw = ProcessInfo.processInfo.environment["ST_SETTINGS_TAB"],
+           let tab = SettingsTab(rawValue: raw) {
+            return tab
+        }
+        if let raw = UserDefaults.standard.string(forKey: SettingsDefaultsKey.lastTab),
            let tab = SettingsTab(rawValue: raw) {
             return tab
         }
@@ -68,6 +78,8 @@ struct SettingsView: View {
     @State var documentContext = ""
     @State var documentContextLoaded = true
     @State var documentContextError: String?
+    @State var documentContextSavedAt: Date?
+    @State var showingShortcutResetConfirmation = false
     @State var showingClearContextConfirmation = false
     @State var clearContextAccountID: UUID?
     @State var newGlossaryTerm = ""
@@ -117,6 +129,9 @@ struct SettingsView: View {
         .background(STWindowBackdrop(appearance: store.settings.appearance))
         .stAppearance(store.settings.appearance)
         .animation(.easeInOut(duration: 0.22), value: store.settings.appearance)
+        .onChange(of: selectedTab) { _, tab in
+            UserDefaults.standard.set(tab.rawValue, forKey: SettingsDefaultsKey.lastTab)
+        }
         .onChange(of: apiKey) { _, newValue in
             // A failed Keychain read must not be mistaken for an empty key,
             // but typing a non-empty replacement is an explicit choice and
@@ -124,13 +139,24 @@ struct SettingsView: View {
             guard apiKeyLoaded || !newValue.isEmpty else { return }
             apiKeyLoaded = true
             apiKeyError = nil
+            // Loading the stored value and reverting an edit both match the
+            // persisted value; neither should rewrite the Keychain item.
+            if newValue == apiKeyPersisted {
+                apiKeySaveTask?.cancel()
+                apiKeySavedNote = nil
+                return
+            }
+            apiKeySavedNote = nil
             // Avoid deleting and re-adding the Keychain item on every
             // keystroke while the user is typing a key.
             apiKeySaveTask?.cancel()
             apiKeySaveTask = Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 guard !Task.isCancelled else { return }
-                if !KeychainStore.save(newValue, key: "apiKey") {
+                if KeychainStore.save(newValue, key: "apiKey") {
+                    self.apiKeyPersisted = newValue
+                    self.apiKeySavedNote = "已保存到钥匙串"
+                } else {
                     self.apiKeyError = "无法写入钥匙串，API Key 没有保存。"
                 }
             }
@@ -138,7 +164,10 @@ struct SettingsView: View {
         .onDisappear {
             apiKeySaveTask?.cancel()
             guard apiKeyLoaded else { return }
-            if !KeychainStore.save(apiKey, key: "apiKey") {
+            if apiKey != apiKeyPersisted,
+               KeychainStore.save(apiKey, key: "apiKey") {
+                apiKeyPersisted = apiKey
+            } else if apiKey != apiKeyPersisted {
                 apiKeyError = "无法写入钥匙串，API Key 没有保存。"
             }
             documentSaveTask?.cancel()
@@ -198,6 +227,7 @@ struct SettingsView: View {
             guard documentContextLoaded else { return }
             // Encrypting and writing the whole article on every keystroke
             // causes visible input lag. Coalesce edits into one write.
+            documentContextSavedAt = nil
             documentSaveTask?.cancel()
             let accountID = accountStore.activeID
             documentSaveTask = Task { @MainActor in
@@ -205,6 +235,7 @@ struct SettingsView: View {
                 guard !Task.isCancelled else { return }
                 if DocumentContextRepository.write(newValue, accountID: accountID) {
                     documentContextError = nil
+                    documentContextSavedAt = Date()
                 } else {
                     documentContextError = "自动保存失败：无法加密或写入文档上下文。原文件未被覆盖。"
                 }
@@ -354,19 +385,23 @@ struct SettingsView: View {
     }
 
     private func loadAPIKey() {
+        apiKeySavedNote = nil
         switch KeychainStore.readResult(key: "apiKey") {
         case .found(let value):
             apiKeyLoaded = true
             apiKeyError = nil
+            apiKeyPersisted = value
             apiKey = value
         case .missing:
             apiKeyLoaded = true
             apiKeyError = nil
+            apiKeyPersisted = ""
             apiKey = ""
         case .failed:
             // Keep the field editable but do not persist its initial empty
             // value over the existing secret.
             apiKeyLoaded = false
+            apiKeyPersisted = ""
             apiKey = ""
             apiKeyError = "无法读取钥匙串中的 API Key。重新输入可覆盖保存；关闭设置不会清除原值。"
         }

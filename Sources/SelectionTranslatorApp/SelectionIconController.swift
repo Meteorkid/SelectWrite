@@ -13,24 +13,33 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 private struct SelectionIconView: View {
     var onActivate: () -> Void
     var onHoverChange: (Bool) -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: onActivate) {
-            Image(systemName: "character.bubble.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
+            STBrandMark(size: 32)
+                .padding(4)
                 .background(
                     Circle()
-                        .fill(Color.accentColor)
+                        .fill(.regularMaterial)
                         .shadow(color: .black.opacity(0.24), radius: 5, y: 2)
                 )
+                .overlay(
+                    Circle()
+                        .stroke(Color.primary.opacity(hovering ? 0.22 : 0.12), lineWidth: 1)
+                )
+                .scaleEffect(hovering ? 1.06 : 1)
+                .animation(.spring(response: 0.22, dampingFraction: 0.78), value: hovering)
         }
         .buttonStyle(.plain)
-        .padding(4)
+        .padding(3)
         .contentShape(Circle())
-        .onHover { hovering in onHoverChange(hovering) }
+        .onHover { inside in
+            hovering = inside
+            onHoverChange(inside)
+        }
         .help("翻译选中的文字")
+        .accessibilityLabel("翻译选中的文字")
     }
 }
 
@@ -165,7 +174,7 @@ final class SelectionIconController {
             }
         )
         let panel = SelectionIconPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 42, height: 42),
+            contentRect: NSRect(x: 0, y: 0, width: 46, height: 46),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -267,22 +276,13 @@ final class SelectionIconController {
 
     private func position(_ panel: NSPanel, near point: NSPoint, anchor: CGRect?) {
         let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
-        var origin = NSPoint(x: point.x + 12, y: point.y - panel.frame.height - 10)
-
-        // A word or selection rect is a better anchor than the pointer: the
-        // icon lands beside the actual text and does not cover the line.
-        if let anchor, anchor.width > 1, anchor.height > 1 {
-            origin.x = anchor.midX - panel.frame.width / 2
-            origin.y = anchor.minY - panel.frame.height - 10
-            if let visible = screen?.visibleFrame, origin.y < visible.minY + 4 {
-                origin.y = anchor.maxY + 10
-            }
-        }
-
-        if let visible = screen?.visibleFrame {
-            origin.x = min(max(origin.x, visible.minX + 4), visible.maxX - panel.frame.width - 4)
-            origin.y = min(max(origin.y, visible.minY + 4), visible.maxY - panel.frame.height - 4)
-        }
+        guard let visible = screen?.visibleFrame else { return }
+        let origin = PanelPlacement.iconOrigin(
+            for: panel.frame.size,
+            anchor: anchor,
+            fallback: point,
+            visibleFrame: visible
+        )
         panel.setFrameOrigin(origin)
     }
 }

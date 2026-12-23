@@ -373,6 +373,32 @@ struct GlossaryEntry: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// User-facing feature switches. Hiding a feature removes its entry points
+/// without deleting the underlying choices, so turning it back on restores
+/// the previous configuration.
+struct FeatureVisibility: Codable, Equatable, Sendable {
+    /// Reading actions in the selection bar: 术语解释、论文精读.
+    var showReadingActions: Bool = true
+    /// Writing actions in the selection bar: 润色、改写.
+    var showWritingActions: Bool = true
+    /// Coding module: Codex 任务 in the menu bar and action bar, the 编程
+    /// action group, project context and Tab completion.
+    var showCodingFeatures: Bool = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = FeatureVisibility()
+        showReadingActions = try container.decodeIfPresent(Bool.self, forKey: .showReadingActions)
+            ?? defaults.showReadingActions
+        showWritingActions = try container.decodeIfPresent(Bool.self, forKey: .showWritingActions)
+            ?? defaults.showWritingActions
+        showCodingFeatures = try container.decodeIfPresent(Bool.self, forKey: .showCodingFeatures)
+            ?? defaults.showCodingFeatures
+    }
+}
+
 struct AppSettings: Codable, Equatable, Sendable {
     var appearance: AppAppearance = .native
     var apiBaseURL: String = "https://api.deepseek.com/v1"
@@ -406,6 +432,7 @@ struct AppSettings: Codable, Equatable, Sendable {
     var ankiModel: String = "Basic"
     var ankiTags: String = "SelectionTranslator"
     var hotkeys = HotKeySettings.default
+    var features = FeatureVisibility()
 
     func isAppExcluded(_ bundleID: String?) -> Bool {
         guard let bundleID, !bundleID.isEmpty else { return false }
@@ -460,6 +487,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         case ankiModel
         case ankiTags
         case hotkeys
+        case features
     }
 
     init(from decoder: Decoder) throws {
@@ -492,6 +520,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         ankiModel = try container.decodeIfPresent(String.self, forKey: .ankiModel) ?? defaults.ankiModel
         ankiTags = try container.decodeIfPresent(String.self, forKey: .ankiTags) ?? defaults.ankiTags
         hotkeys = try container.decodeIfPresent(HotKeySettings.self, forKey: .hotkeys) ?? defaults.hotkeys
+        features = try container.decodeIfPresent(FeatureVisibility.self, forKey: .features) ?? defaults.features
 
         // Older settings only stored DeepSeek's name while pointing at a local URL.
         // Keep the visible provider label honest after migrating that config.

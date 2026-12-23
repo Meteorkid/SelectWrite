@@ -68,4 +68,54 @@ final class PanelPlacementTests: XCTestCase {
         )
         XCTAssertEqual(rect, CGRect(x: 100, y: 930, width: 200, height: 20))
     }
+
+    func testIconCentresBelowSelection() {
+        let size = CGSize(width: 46, height: 46)
+        let anchor = CGRect(x: 200, y: 500, width: 120, height: 20)
+        let origin = PanelPlacement.iconOrigin(
+            for: size,
+            anchor: anchor,
+            fallback: .zero,
+            visibleFrame: screen
+        )
+        XCTAssertEqual(origin.x, 200 + 60 - 23)
+        XCTAssertEqual(origin.y, 500 - 46 - 10)
+    }
+
+    func testIconFlipsAboveSelectionNearBottom() {
+        let size = CGSize(width: 46, height: 46)
+        let anchor = CGRect(x: 200, y: 20, width: 120, height: 20)
+        let origin = PanelPlacement.iconOrigin(
+            for: size,
+            anchor: anchor,
+            fallback: .zero,
+            visibleFrame: screen
+        )
+        XCTAssertEqual(origin.y, 40 + 10)
+    }
+
+    func testIconPicksRoomierSideForTallSelection() {
+        let size = CGSize(width: 46, height: 46)
+        let anchor = CGRect(x: 200, y: 40, width: 120, height: 810)
+        let origin = PanelPlacement.iconOrigin(
+            for: size,
+            anchor: anchor,
+            fallback: .zero,
+            visibleFrame: screen
+        )
+        // More room above the selection (850 -> 900) than below it (0 -> 40).
+        XCTAssertEqual(origin.y, 900 - 46 - 6)
+    }
+
+    func testIconFallsBackNearPointerAndClampsToScreen() {
+        let size = CGSize(width: 46, height: 46)
+        let origin = PanelPlacement.iconOrigin(
+            for: size,
+            anchor: nil,
+            fallback: CGPoint(x: 1_430, y: 20),
+            visibleFrame: screen
+        )
+        XCTAssertEqual(origin.x, 1_440 - 46 - 6)
+        XCTAssertEqual(origin.y, 6)
+    }
 }

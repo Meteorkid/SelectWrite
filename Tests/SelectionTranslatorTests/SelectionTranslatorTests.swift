@@ -763,6 +763,73 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(found.map(\.sourceText), ["ancient needle"])
     }
 
+    func testFullSearchWithNilLimitUsesBlindIndexAcrossAllPages() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HistoryFullSearchTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = HistoryStore(
+            databaseURL: directory.appendingPathComponent("history.sqlite3"),
+            encryptionKey: Data(repeating: 0x9C, count: 32),
+            searchCacheLimit: 0
+        )
+        let accountID = UUID()
+        var favoriteID: Int64?
+
+        for index in 0..<530 {
+            let isMatch = index % 100 == 0
+            let id = try await store.insert(
+                QueryRecord(
+                    accountID: accountID,
+                    createdAt: Date(timeIntervalSince1970: TimeInterval(index)),
+                    sourceText: isMatch ? "needle \(index)" : "filler \(index)",
+                    translatedText: "填充",
+                    context: "",
+                    appName: "Bulk",
+                    sourceKind: "accessibility",
+                    engine: "model",
+                    targetLanguage: "简体中文"
+                )
+            )
+            if index == 400 { favoriteID = id }
+        }
+        if let favoriteID {
+            try await store.setFavorite(id: favoriteID, isFavorite: true)
+        }
+
+        let all = try await store.records(
+            accountID: accountID,
+            search: "needle",
+            limit: nil
+        )
+        XCTAssertEqual(
+            all.map(\.sourceText),
+            ["needle 500", "needle 400", "needle 300", "needle 200", "needle 100", "needle 0"]
+        )
+
+        let newestTwo = try await store.records(
+            accountID: accountID,
+            search: "needle",
+            limit: 2
+        )
+        XCTAssertEqual(newestTwo.map(\.sourceText), ["needle 500", "needle 400"])
+
+        let favorites = try await store.records(
+            accountID: accountID,
+            search: "needle",
+            favoritesOnly: true,
+            limit: nil
+        )
+        XCTAssertEqual(favorites.map(\.sourceText), ["needle 400"])
+
+        let missing = try await store.records(
+            accountID: accountID,
+            search: "absent",
+            limit: nil
+        )
+        XCTAssertTrue(missing.isEmpty)
+    }
+
     private func rawBloomCount(at url: URL) throws -> Int {
         var database: OpaquePointer?
         guard sqlite3_open(url.path, &database) == SQLITE_OK, let database else {

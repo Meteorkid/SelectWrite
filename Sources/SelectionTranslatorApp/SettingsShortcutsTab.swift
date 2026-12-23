@@ -26,12 +26,12 @@ extension SettingsView {
             }
 
             Section {
-                Text("快捷键至少需要一个修饰键（⌘/⌥/⌃/⇧）。冲突的组合会被跳过；上方会提示具体原因。")
+                Text("快捷键至少需要一个修饰键（⌘/⌥/⌃/⇧），修改后立即生效并保存。冲突的组合会被跳过；上方会提示具体原因。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
                 Button("恢复默认快捷键") {
-                    store.settings.hotkeys = .default
+                    showingShortcutResetConfirmation = true
                 }
                 .buttonStyle(.bordered)
             } header: {
@@ -39,6 +39,18 @@ extension SettingsView {
             }
         }
         .stFormSurface()
+        .confirmationDialog(
+            "恢复默认快捷键？",
+            isPresented: $showingShortcutResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("恢复默认", role: .destructive) {
+                store.settings.hotkeys = .default
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("会覆盖你当前设置的全部全局快捷键。")
+        }
     }
 }
 

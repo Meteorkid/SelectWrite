@@ -48,7 +48,9 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     switch step {
                     case .permissions:
-                        Text("按需开启。仅生成 Codex 任务、输入翻译或剪贴板翻译，都可以直接下一步。")
+                        Text(store.settings.features.showCodingFeatures
+                            ? "按需开启。仅生成 Codex 任务、输入翻译或剪贴板翻译，都可以直接下一步。"
+                            : "按需开启。仅使用输入翻译或剪贴板翻译，也可以直接下一步。")
                             .font(.callout)
                         STPanelSurface {
                             PermissionGuide().padding(16)
@@ -119,20 +121,22 @@ struct OnboardingView: View {
 
     private var practice: some View {
         VStack(alignment: .leading, spacing: 12) {
-            STPanelSurface {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Label("先试一条 Codex 任务", systemImage: "terminal").font(.headline)
-                        Spacer()
-                        Button("打开示例任务") {
-                            onComplete()
-                            AppState.shared?.openCodexTask(CodexDraft.setupExample)
+            if store.settings.features.showCodingFeatures {
+                STPanelSurface {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("先试一条 Codex 任务", systemImage: "terminal").font(.headline)
+                            Spacer()
+                            Button("打开示例任务") {
+                                onComplete()
+                                AppState.shared?.openCodexTask(CodexDraft.setupExample)
+                            }
+                            .buttonStyle(.bordered)
                         }
-                        .buttonStyle(.bordered)
+                        Text("示例会在本机生成。你可以选择项目、改写需求，按 ⌘↩ 重新生成。核对后复制给 Codex，应用不会自动发送。")
                     }
-                    Text("示例会在本机生成。你可以选择项目、改写需求，按 ⌘↩ 重新生成。核对后复制给 Codex，应用不会自动发送。")
+                    .padding(15)
                 }
-                .padding(15)
             }
             STPanelSurface {
                 VStack(alignment: .leading, spacing: 10) {
@@ -148,15 +152,19 @@ struct OnboardingView: View {
                     if !trusted {
                         Button("划词需辅助功能，返回第 1 步设置") { step = .permissions }.buttonStyle(.link)
                     }
-                    Text("开启后，拖选一段文字，点「翻译」或「编程 → 优化提示词」。AI 动作将选区发给当前模型。检查结果后点「替换选区」，不支持写入时改用复制。关闭操作栏可恢复原来的划词翻译方式。")
-                    Divider()
-                    Toggle("仅在 Codex 启用 Tab 补全", isOn: codexToggle)
-                        .font(.headline)
-                        .disabled(completionIssue != nil && !codexToggle.wrappedValue)
-                    if let completionIssue {
-                        Text(completionIssue).foregroundStyle(.secondary)
+                    Text(store.settings.features.showCodingFeatures
+                        ? "开启后，拖选一段文字，点「翻译」或「编程 → 优化提示词」。AI 动作将选区发给当前模型。检查结果后点「替换选区」，不支持写入时改用复制。关闭操作栏可恢复原来的划词翻译方式。"
+                        : "开启后，拖选一段文字，点「翻译」或操作栏里的 AI 动作。AI 动作将选区发给当前模型。检查结果后点「替换选区」，不支持写入时改用复制。关闭操作栏可恢复原来的划词翻译方式。")
+                    if store.settings.features.showCodingFeatures {
+                        Divider()
+                        Toggle("仅在 Codex 启用 Tab 补全", isOn: codexToggle)
+                            .font(.headline)
+                            .disabled(completionIssue != nil && !codexToggle.wrappedValue)
+                        if let completionIssue {
+                            Text(completionIssue).foregroundStyle(.secondary)
+                        }
+                        Text("启用后，最多将光标前 400 个字符发给本机服务。在兼容输入框中输入至少 4 个字后停顿，看到候选再按提示用 Tab 或 ⌥Tab 接受，Esc 取消。")
                     }
-                    Text("启用后，最多将光标前 400 个字符发给本机服务。在兼容输入框中输入至少 4 个字后停顿，看到候选再按提示用 Tab 或 ⌥Tab 接受，Esc 取消。")
                 }
                 .toggleStyle(.switch)
                 .controlSize(.small)

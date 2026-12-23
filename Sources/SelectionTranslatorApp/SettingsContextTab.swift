@@ -36,6 +36,13 @@ extension SettingsView {
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
 
+                    if documentContextLoaded, !documentContext.isEmpty, let savedAt = documentContextSavedAt {
+                        Label("已保存到本机", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .help("保存时间：\(savedAt.formatted(date: .omitted, time: .standard))")
+                    }
+
                     Spacer()
 
                     Button(isImportingPDF ? "导入中…" : "从 PDF 导入") {
@@ -73,9 +80,10 @@ extension SettingsView {
                         )
                     }
 
-                    Button("保存") {
+                    Button("立即保存") {
                         if DocumentContextRepository.write(documentContext, accountID: accountStore.activeID) {
                             documentContextError = nil
+                            documentContextSavedAt = Date()
                         } else {
                             documentContextError = "保存失败：无法加密或写入文档上下文。原文件未被覆盖。"
                         }
@@ -91,6 +99,11 @@ extension SettingsView {
                         .foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                Text("编辑后约 0.4 秒自动加密保存；也可以点「立即保存」。切换账户或关闭设置时会先保存当前内容。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Toggle("翻译时使用这篇文档作为上下文", isOn: $store.settings.useDocumentContext)
 
@@ -184,6 +197,7 @@ extension SettingsView {
 
     func loadDocumentContext() {
         documentSaveTask?.cancel()
+        documentContextSavedAt = nil
         switch DocumentContextRepository.loadResult(accountID: accountStore.activeID) {
         case .loaded(let text):
             documentContextLoaded = true
@@ -210,6 +224,7 @@ extension SettingsView {
         guard accountID == accountStore.activeID else { return }
         documentContextLoaded = true
         documentContextError = nil
+        documentContextSavedAt = nil
         documentContext = ""
     }
 
@@ -240,6 +255,7 @@ extension SettingsView {
                     }
                     self.documentContext = text
                     if DocumentContextRepository.write(text, accountID: accountID) {
+                        self.documentContextSavedAt = Date()
                         self.pdfImportMessage = "已导入 \(text.count) 字符。翻译时只会发送与选区相关的一段。"
                     } else {
                         self.pdfImportMessage = "PDF 已读取，但无法加密或写入文档上下文；原上下文未被覆盖。"

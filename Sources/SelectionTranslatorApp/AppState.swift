@@ -94,6 +94,7 @@ final class AppState: ObservableObject {
         applyMouseSelectionSettings(settingsStore.settings)
         completion.canSuggest = { [weak self] id in
             guard let self, !self.writingPanel.isVisible else { return false }
+            guard self.settingsStore.settings.features.showCodingFeatures else { return false }
             return self.writing.options.canComplete(in: id, settings: self.settingsStore.settings)
         }
         completion.suggest = { [weak self] prefix in
@@ -137,6 +138,10 @@ final class AppState: ObservableObject {
                 guard let self else { return }
                 self.hotKeyManager.register(settings.hotkeys)
                 self.applyMouseSelectionSettings(settings)
+                if !settings.features.showCodingFeatures {
+                    self.codexWindow.close()
+                    self.completion.configure(enabled: false)
+                }
                 self.writingPanel.hide()
                 self.selectionIconController.hide()
                 self.refreshCompletion()
@@ -163,8 +168,11 @@ final class AppState: ObservableObject {
 
     private func refreshCompletion() {
         let options = writing.options
-        completion.configure(enabled: options.canComplete(in: options.allowedAppID, settings: settingsStore.settings)
-            && Permissions.isAccessibilityTrusted(prompt: false))
+        completion.configure(
+            enabled: settingsStore.settings.features.showCodingFeatures
+                && options.canComplete(in: options.allowedAppID, settings: settingsStore.settings)
+                && Permissions.isAccessibilityTrusted(prompt: false)
+        )
     }
 
     private func presentSelection(
@@ -177,7 +185,9 @@ final class AppState: ObservableObject {
             return
         }
 
-        let actions = honorAutoTranslate ? writing.options.menu : []
+        let actions = honorAutoTranslate
+            ? writing.options.visibleMenu(for: settingsStore.settings.features)
+            : []
         if actions.isEmpty, honorAutoTranslate, settingsStore.settings.autoTranslateOnSelection {
             translate(capture)
             return
@@ -193,7 +203,8 @@ final class AppState: ObservableObject {
             hoverToTranslate: settingsStore.settings.mouseHoverTranslate,
             actions: actions,
             onWriting: { [weak self] action in
-                guard let self, self.writing.options.menu.contains(action),
+                guard let self,
+                      self.writing.options.visibleMenu(for: self.settingsStore.settings.features).contains(action),
                       !self.settingsStore.settings.isAppExcluded(capture.bundleID) else { return }
                 self.panelController.hide()
                 self.writingPanel.show(
@@ -466,6 +477,7 @@ final class AppState: ObservableObject {
     // MARK: - Input / library
 
     func openCodexTask(_ request: String? = nil) {
+        guard settingsStore.settings.features.showCodingFeatures else { return }
         selectionIconController.hide()
         writingPanel.hide()
         codexWindow.show(request: request, store: settingsStore, writing: writing)
@@ -512,8 +524,11 @@ final class AppState: ObservableObject {
 
     private func ensureScreenCapturePermission() -> Bool {
         guard !Permissions.hasScreenRecordingPermission() else { return true }
+        let guide = PermissionGrantPolicy.current == .plusButtonOnly
+            ? "在列表左下角点「＋」选择本应用并确认"
+            : "将置顶小窗里的应用拖入列表并打开开关"
         panelController.showError(
-            "截图 OCR 需要屏幕录制权限。打开设置后，将置顶小窗里的应用拖入列表并打开开关。也可以先用剪贴板翻译。",
+            "截图 OCR 需要屏幕录制权限。打开设置后，\(guide)。也可以先用剪贴板翻译。",
             actionTitle: "打开屏幕录制设置",
             onAction: { [weak self] in
                 self?.panelController.hide()

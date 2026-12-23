@@ -74,6 +74,26 @@ struct WritingAction: Identifiable, Codable, Equatable {
     }
 }
 
+extension FeatureVisibility {
+    func allows(_ group: WritingGroup) -> Bool {
+        switch group {
+        case .reading: return showReadingActions
+        case .writing: return showWritingActions
+        case .coding: return showCodingFeatures
+        case .custom: return true
+        }
+    }
+}
+
+extension WritingOptions {
+    /// The action bar follows the user's feature switches. `menu` remains the
+    /// full configured list so hidden features keep their settings and can be
+    /// turned back on without rebuilding them.
+    func visibleMenu(for features: FeatureVisibility) -> [WritingAction] {
+        menu.filter { features.allows($0.group) }
+    }
+}
+
 struct WritingOptions: Codable, Equatable {
     var menuEnabled = false
     var tabEnabled = false

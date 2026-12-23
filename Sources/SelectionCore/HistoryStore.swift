@@ -170,27 +170,30 @@ actor HistoryStore {
         let cipher = readableCipher()
         let trimmedSearch = search.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // The common interactive path: the newest page is already decrypted,
-        // so typing in the search field filters memory instead of decrypting
-        // the account on every keystroke. A rare term falls through to the
-        // encrypted Bloom index instead of decrypting the whole account.
-        if !trimmedSearch.isEmpty, let limit {
-            try ensureSearchCache(accountID: accountID)
-            if let cache = searchCache, cache.accountID == accountID {
-                var matches: [QueryRecord] = []
-                matches.reserveCapacity(min(limit, 300))
-                for record in cache.records {
-                    if favoritesOnly && !record.isFavorite { continue }
-                    if matchesSearch(record, search: trimmedSearch) {
-                        matches.append(record)
-                        if matches.count >= limit { break }
+        // Every non-empty search over encrypted history uses the blind index.
+        // The newest page is already decrypted, so bounded UI queries filter
+        // memory first as a fast path; anything the cache cannot answer (and
+        // every unlimited/full search) goes straight to the Bloom index
+        // instead of decrypting the whole account.
+        if !trimmedSearch.isEmpty {
+            if cipher.isAvailable {
+                if let limit {
+                    try ensureSearchCache(accountID: accountID)
+                    if let cache = searchCache, cache.accountID == accountID {
+                        var matches: [QueryRecord] = []
+                        matches.reserveCapacity(min(limit, 300))
+                        for record in cache.records {
+                            if favoritesOnly && !record.isFavorite { continue }
+                            if matchesSearch(record, search: trimmedSearch) {
+                                matches.append(record)
+                                if matches.count >= limit { break }
+                            }
+                        }
+                        if matches.count >= limit || cache.isComplete {
+                            return matches
+                        }
                     }
                 }
-                if matches.count >= limit || cache.isComplete {
-                    return matches
-                }
-            }
-            if cipher.isAvailable {
                 return try searchWithBloom(
                     accountID: accountID,
                     search: trimmedSearch,
@@ -217,9 +220,9 @@ actor HistoryStore {
         defer { sqlite3_finalize(statement) }
 
         try bind(accountID.uuidString, to: statement, index: 1)
-        // This path is used for empty queries and for the rare case where
-        // the Keychain key is unavailable; normal searches use the Bloom
-        // index above and never decrypt the whole account.
+        // This path is only for empty queries (including export) and the
+        // rare case where the Keychain key is unavailable. Non-empty searches
+        // with a readable key always use the Bloom index above.
         sqlite3_bind_int(statement, 2, defaultLimit)
 
         var result: [QueryRecord] = []
@@ -272,17 +275,18 @@ actor HistoryStore {
         accountID: UUID,
         search: String,
         favoritesOnly: Bool,
-        limit: Int,
+        limit: Int?,
         cipher: HistoryCipher
     ) throws -> [QueryRecord] {
         let grams = HistorySearchBloom.queryGrams(for: search)
         guard !grams.isEmpty else { return [] }
+        let hashes = HistorySearchBloom.queryHashes(for: grams, cipher: cipher)
         try ensureSearchBloom(accountID: accountID, cipher: cipher)
 
         let pageSize = 256
         var results: [QueryRecord] = []
         var cursor: (date: Date, id: Int64)?
-        while results.count < limit {
+        while limit == nil || results.count < limit! {
             let page = try bloomPage(
                 accountID: accountID,
                 favoritesOnly: favoritesOnly,
@@ -297,15 +301,14 @@ actor HistoryStore {
             let candidates = page.compactMap { row in
                 HistorySearchBloom.mightContain(
                     blob: row.bloom,
-                    grams: grams,
-                    cipher: cipher
+                    hashes: hashes
                 ) ? row.id : nil
             }
             if !candidates.isEmpty {
                 for record in try recordsByIDs(candidates, cipher: cipher) {
                     guard matchesSearch(record, search: search) else { continue }
                     results.append(record)
-                    if results.count >= limit { break }
+                    if let limit, results.count >= limit { break }
                 }
             }
             if page.count < pageSize { break }
