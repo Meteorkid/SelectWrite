@@ -10,6 +10,8 @@
 
 [下载 Mac 版](https://github.com/Meteorkid/SelectWrite/releases/download/v1.0.6/SelectWrite-1.0.6.zip) · [所有版本](https://github.com/Meteorkid/SelectWrite/releases) · [更新说明](docs/release-notes-1.0.6.md) · [隐私说明](PRIVACY.md)
 
+> 产品页与二创社区：[Meteor Store](https://www.imagentx.top/zh/products/selection-translator) · [讨论与二创社区](https://www.imagentx.top/zh/products/selection-translator/community)
+
 ## 先试一句需求
 
 > 给登录按钮加上加载状态，防止重复提交。
