@@ -12,6 +12,8 @@
 
 > 产品页与二创社区：[Meteor Store](https://www.imagentx.top/zh/products/selection-translator) · [讨论与二创社区](https://www.imagentx.top/zh/products/selection-translator/community)
 
+> Also from Meteor Store: [XIsland](https://www.imagentx.top/zh/products/xisland?utm_source=github&utm_medium=readme&utm_campaign=selectwrite) — macOS 刘海灵动岛，集中查看和审批 Claude Code / Codex / Cursor 会话（7 天试用）。
+
 ## 先试一句需求
 
 > 给登录按钮加上加载状态，防止重复提交。
