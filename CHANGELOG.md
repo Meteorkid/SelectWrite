@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 — 2027-01-02
+
+**划词智写 SelectWrite · build 24**　[完整更新说明](docs/release-notes-1.0.7.md)
+
+- Sparkle `SUFeedURL` 与 `scripts/appcast.sh` 切换至官网自托管更新源 `https://www.imagentx.top/downloads/selectwrite/appcast.xml`，国内网络免代理自动检查与下载，保留 EdDSA 双重签名校验。
+
 ## 1.0.6 — 2026-12-23
 
 **划词智写 SelectWrite · build 23**　[完整更新说明](docs/release-notes-1.0.6.md)

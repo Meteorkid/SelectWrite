@@ -37,7 +37,9 @@ if meta.get("CFBundleIdentifier") != "com.meteor.SelectionTranslator" or meta["C
     raise SystemExit("Bundle identity or version mismatch")
 build = meta["CFBundleVersion"]
 base = "https://github.com/Meteorkid/SelectWrite/releases"
-if meta.get("SUFeedURL") != base + "/latest/download/appcast.xml":
+site_base = "https://www.imagentx.top/downloads/selectwrite"
+feed_url = f"{site_base}/appcast.xml"
+if meta.get("SUFeedURL") != feed_url:
     raise SystemExit("Unexpected update URL")
 if len(base64.b64decode(sig,validate=True)) != 64:
     raise SystemExit("Invalid EdDSA signature format")
@@ -59,12 +61,12 @@ ET.SubElement(item,"title").text = version
 ET.SubElement(item,"pubDate").text = format_datetime(datetime.now(timezone.utc))
 for field, value in (("version",build), ("shortVersionString",version),
                      ("minimumSystemVersion",meta["LSMinimumSystemVersion"]), ("hardwareRequirements","arm64"),
-                     ("releaseNotesLink", f"{base}/download/{tag}/SelectWrite-{version}.md")):
+                     ("releaseNotesLink", f"{site_base}/SelectWrite-{version}.md")):
     ET.SubElement(item,key(field)).text = value
 ET.SubElement(item,"link").text = f"{base}/tag/{tag}"
 ET.SubElement(ET.SubElement(item,key("informationalUpdate")),key("belowVersion")).text = "8"
 archive = Path(f"dist/SelectWrite-{version}.zip")
-ET.SubElement(item, "enclosure", {"url":f"{base}/download/{tag}/{archive.name}", "length":str(archive.stat().st_size),
+ET.SubElement(item, "enclosure", {"url":f"{site_base}/{archive.name}", "length":str(archive.stat().st_size),
                                  "type":"application/octet-stream", key("edSignature"):sig})
 ET.indent(feed,space="    ")
 xml = ET.tostring(feed.getroot(),encoding="unicode")

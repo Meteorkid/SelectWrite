@@ -52,8 +52,8 @@ targets:
       properties:
         CFBundleDisplayName: 划词智写 SelectWrite
         CFBundleName: SelectWrite
-        CFBundleShortVersionString: "1.0.6"
-        CFBundleVersion: "23"
+        CFBundleShortVersionString: "1.0.7"
+        CFBundleVersion: "24"
         LSMinimumSystemVersion: "14.0"
         LSUIElement: false
         LSMultipleInstancesProhibited: true
@@ -62,7 +62,7 @@ targets:
         NSHumanReadableCopyright: "Apache-2.0 · Local-first reading assistant"
         NSScreenCaptureUsageDescription: "截图翻译和截图识字需要截取你选择的屏幕区域，以便在本机识别文字。"
         SoftwareLicenseBaseURL: "https://www.imagentx.top"
-        SUFeedURL: "https://github.com/Meteorkid/SelectWrite/releases/latest/download/appcast.xml"
+        SUFeedURL: "https://www.imagentx.top/downloads/selectwrite/appcast.xml"
         SUPublicEDKey: "EMncmQ+lSAoFN/zZs+ntpIzQnrOJjY2iw6wYPRG1wKI="
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
